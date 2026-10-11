@@ -155,12 +155,12 @@ weekly/daily pages, capability and authorization; do not create synthetic produc
 After a successful migration, roll back only the application:
 
 ~~~powershell
-& node 'C:/Work/Longivity/.npm-cache/_npx/69f9afb961c37556/node_modules/vercel/dist/vc.js' rollback https://health-buddy-israel.vercel.app --yes --scope hb-95c1
+& node 'C:/Work/Longivity/.npm-cache/_npx/69f9afb961c37556/node_modules/vercel/dist/vc.js' rollback dpl_FRgSMjxcVDYhgRFGU2KjfQtWoKUr --yes --scope hb-95c1
 ~~~
 
-Before execution verify the CLI rollback target is the preserved production deployment
-`dpl_FRgSMjxcVDYhgRFGU2KjfQtWoKUr`; if it is not the immediately previous deployment, use
-`promote dpl_FRgSMjxcVDYhgRFGU2KjfQtWoKUr --yes --scope hb-95c1` instead.
+Before execution verify the target is the preserved production deployment
+`dpl_FRgSMjxcVDYhgRFGU2KjfQtWoKUr`. The inspected Vercel CLI supports an explicit
+deployment ID for rollback; use the pinned ID rather than the live application alias.
 Keep the additive schema, daily rows, revisions, reviews and files. No destructive down migration.
 App rollback does not revoke new reporting RPCs. Any incident write-freeze or database restore
 requires separate reviewed authorization; preserve current state and reconcile writes after backup.
