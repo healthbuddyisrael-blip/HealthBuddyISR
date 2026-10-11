@@ -211,3 +211,30 @@ test techniques, **not instructions for a production down migration**.
 **Next authorization gate:** review this two-migration candidate and validate the
 production backup/recovery plan before approving production changes. No
 production release action has been taken.
+
+
+## Final fast-track pilot release review — October 11, 2026, 18:46 UTC
+
+This update supersedes earlier missing-commit/full-restore gate statements. No application changes
+or repeated managed tests were introduced. The exact staging-tested source is frozen locally with
+an offline Git bundle; final SHA/checksums are in `.local-postgres/release-recovery/release-candidate.json`
+and `frozen-verification.json`. Migration line endings are preserved explicitly in Git so committed
+bytes match reviewed migration checksums.
+
+Additional already-executed recovery evidence: encrypted managed staging PostgreSQL export reopened
+successfully; isolated native restoration matched all 48 protected table fingerprints, Auth relationships,
+16 daily reports, 25 revisions, 3 reviews, weekly/coaching history, policies and capability 3. This is not a
+fresh managed Auth-service/full-provider restore. All 19 synthetic Storage files were fully removed and
+restored through actual managed Storage APIs, with exact key/byte checksums and authorized/denied
+real Auth access. See `database-restore.json` and `storage-restore.json` in the recovery evidence directory.
+
+Fresh production read-only preflight confirms the previous deployment, schema 14, existing pilot
+counts, private bucket and zero Storage objects. No accessible managed backups/PITR. No existing
+production PostgreSQL credential was found in inspected authorized configuration. The backup runner
+failed closed before connecting/exporting. No password reset, production migration/deployment or real
+participant data transfer to staging occurred.
+
+Pilot release **NO-GO solely pending an encrypted production database backup**. Full disaster recovery,
+new infrastructure and repeat tests are not required by the current fast-track scope. Password recovery
+or separately approved controlled reset is the quickest remaining step. Exact release/rollback commands,
+residual limitations and approval gates are in [production readiness](PRODUCTION_READINESS.md).

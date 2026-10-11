@@ -1,86 +1,64 @@
-# Health Buddy database recovery procedure
+# Health Buddy — pilot database backup and recovery
 
-**Read-only production check, October 11, 2026:** the backup API returned HTTP 200
-with no available backups and `pitr_enabled: false`. Backup scheduling/retention and
-restore-to-new-project entitlements are disabled. PostgreSQL is 17.11; production
-has fourteen application migrations. No independent archive or full restore was
-validated. Vercel server variables are configured as sensitive/write-only, so
-their presence does not prove secret recovery access. This procedure remains
-unexecuted; see [production readiness](PRODUCTION_READINESS.md).
+October 11, 2026. Production has no accessible managed backups/PITR. Independent encrypted export
+is ready, but production capture is BLOCKED by unavailable PostgreSQL credentials. No reset or
+production write occurred. Full disaster-recovery rehearsal is not a pilot release requirement.
 
-This is an operator procedure, not a completed production recovery. Production
-backup, restore, write-freeze and cutover require explicit authorization. The
-managed staging rehearsal verified migration and application rollback; it did
-not restore a full database backup into another managed project.
+## Implemented export
 
-## Required backup set
+`node scripts/recovery/backup-database.mjs production` requires the authorized existing password
+in `SUPABASE_DB_PASSWORD` and previously inspected production session-pooler metadata. Supply it
+privately to the operator process; never in shell arguments, chat, Git or logs. The script does not reset
+passwords/create roles. PostgreSQL 17 tools use TLS, explicit read-only inventory transactions and
+pg_dump's consistent logical snapshot. Missing credentials fail before connection/export.
 
-Record the source project reference, UTC recovery point, application deployment,
-ordered migration versions/checksums and database version. Use an encrypted,
-access-controlled archive outside Git and application deployment directories.
-Store connection credentials separately in an owner-only password/service file
-or approved secret manager; do not put a password in command arguments, logs,
-screenshots or this document.
+The archive includes full dumpable schema/data/ACLs, a separate password-free role-definition export,
+extension inventory, ordered migration history and protected counts/SHA-256 fingerprints for
+public/private/Auth/Storage/migration tables. This includes users/identities, profile relationships,
+assignments/enrollment, daily/revision/review and historical weekly/coaching records; schema carries
+RLS, policies, grants, functions, constraints and triggers. Before/after inventory must remain stable.
+Roles and provider configuration are not part of the single data snapshot; provider role passwords,
+internal encryption-root keys and secret settings require separate operator recovery.
 
-Capture a consistent logical database backup using the approved operator
-connection and compatible PostgreSQL tools. Include application schema/data,
-roles/grants/RLS/functions/triggers, Auth identities required by profile foreign
-keys, custom Storage policies/metadata, and `supabase_migrations` history.
-Preserve the following together:
+`scripts/recovery/archive.mjs` encrypts with AES-256-GCM, authenticates decryption and checks each
+entry's SHA-256. Archives/manifests are outside Git at `C:/Work/HealthBuddyBackups`, owner-only ACL.
+The encryption key is wrapped with Windows DPAPI CurrentUser in `recovery-key.dpapi`. Preserve that
+file and the authorized Windows profile. Host/profile loss is not covered by verified off-site escrow.
+No scheduler, paid service or remote backup infrastructure was introduced.
 
-- `profiles`, `coach_trainees`, invitations, targets and activity baselines.
-- `pilot_participants`, `daily_steps`, `daily_report_revisions`,
-  `daily_evidence_reviews`, `daily_reporting_config`.
-- Historical `pilot_weekly_reports` and `weekly_coaching_checkins`.
-- Auth identities, object metadata, private bucket configuration and custom
-  authorization policies.
+Current recovery point: **none for production**. After capture, RPO is the dump snapshot; all later
+writes are outside it. Recapture immediately before the release if it becomes stale or data changes.
+For ongoing pilot operation, an operator should capture regular snapshots and independent evidence
+bytes; no automatic daily guarantee or measured production RTO is claimed.
 
-Check export exit status, archive integrity, table counts and recovery access.
-An export is not validated until restored and checked. Retain configuration
-inventory separately: Auth hook, redirect origins, provider settings, API key
-mapping, Vercel environment names and application context-secret recovery plan.
-Do not include secret values in that inventory.
+## Executed synthetic verification
 
-If Vault or encrypted columns are used, establish protected recovery of the
-provider encryption root key using the applicable official procedure; a logical
-dump alone cannot recover encrypted values without it. Preserve required
-authentication identities and secrets through an approved protected channel.
-Do not attempt to weaken policies, rotate/reset production credentials or create
-temporary privileged production roles merely to obtain backup access. Define
-backup freshness/retention, an approved loss window and measured recovery time.
+Managed staging PostgreSQL archive:
+`C:/Work/HealthBuddyBackups/staging-database-1791743638712.hbb`;
+SHA-256 `728cbcdc2600dd064e870aa6bd4f102ef8fc57f4d4ed017cf06790e6463447c3`.
+Authenticated reopening/integrity PASS. Snapshot window 18:31:31–18:33:52 UTC.
+Native isolated PostgreSQL restore completed 18:39:08 UTC:
 
-The account inspection showed Free-plan backup scheduling/retention unavailable;
-there is no evidence that automatic backups or PITR protect this release. The
-[official logical backup/restore guide](https://supabase.com/docs/guides/platform/migrating-within-supabase/backup-restore)
-also requires preserving migration history and custom managed-schema changes.
-Use its current provider-compatible procedure; do not blindly replay managed
-roles or overwrite a newer Auth/Storage schema.
+- All 48 protected table counts/fingerprints match.
+- 6 Auth users/identities; 16 daily rows, 25 revisions, 3 reviews, 2 weekly reports and 2 coaching calls.
+- No orphan profiles, missing current revisions, duplicate daily records or unvalidated application constraints.
+- All 16 migrations, capability 3, 26 policies, trainee/assigned-coach reads and unrelated-coach denial retained.
 
-## Recovery and validation
+Evidence: `.local-postgres/release-recovery/staging-database-backup.json` and `database-restore.json`.
+No real participant data was exported to staging. Synthetic local replay adapts ownership and managed
+role-grantor provenance; 10 Vault-owned entries were excluded only after asserting Vault data empty.
+It is not a fresh managed GoTrue/Storage restoration or provider-wide disaster-recovery claim.
 
-1. Identify the incident and recovery point. Preserve the latest database and
-   Storage export before any rewind. Inventory writes after the proposed point.
-2. Restore into a separate, approved recovery project first. Confirm its project
-   reference is different from production and staging. A third project or paid
-   recovery feature may require cost approval; never upgrade automatically.
-3. Restore compatible schema/grants, Auth identities, application data and
-   migration history. Restore the application's Storage policies separately
-   where the provider procedure requires it. Keep the recovery app inaccessible
-   to real participants during validation. Do not disable RLS for application
-   testing or loosen the admission hook.
-4. Verify profile/assignment/enrollment relationships, unique trainee/date keys,
-   canonical revision pointers, immutable revision/review references and weekly
-   records. Reconcile post-backup corrections, reviews, invitations, assignments
-   and coaching interactions; do not replace a newer record with an older one.
-5. Restore screenshot bytes using [Storage recovery](STORAGE_RECOVERY.md).
-   Compare every referenced object and checksum. A successful database restore
-   alone cannot establish that evidence is recoverable.
-6. Reconfigure recovery-only Auth origins/hook and keys, then run real Auth/RLS/
-   Storage/browser verification, including denial cases and weekly aggregation.
-7. Obtain a reviewed reconciliation result and explicit production cutover
-   authorization. Rebuild for the approved endpoint, monitor, and retain the
-   pre-recovery archive. Avoid in-place destructive restore until the recovery
-   result and loss window are understood and approved.
+## Incident recovery — documented, not tested on production data
 
-The staging JSON snapshots are useful test evidence for synthetic records; they
-are **not** a complete PostgreSQL/Auth backup or a production recovery artifact.
+1. Preserve current state and identify the chosen snapshot/later writes. Obtain explicit recovery authorization.
+2. Reopen the encrypted archive privately and verify authenticated integrity/checksums. Do not dump plaintext records to logs.
+3. Restore into an approved protected isolated recovery target. Do not import real production records into synthetic staging.
+4. Follow the current [Supabase logical recovery procedure](https://supabase.com/docs/guides/platform/migrating-within-supabase/backup-restore)
+   for managed roles/extensions/Auth/Storage ownership and custom policies. Do not blindly replay the local synthetic adaptations into managed production.
+5. Check protected fingerprints, relationships, uniqueness, revision/review references, migrations, capability and actual Auth/RLS denial cases.
+6. Recover evidence bytes separately; reconcile later activity/reviews/assignments and configure protected service settings.
+7. Obtain explicit cutover approval. Avoid an in-place overwrite and never delete newer reporting history to roll back an application.
+
+See [production readiness](PRODUCTION_READINESS.md) for application rollback and release commands.
+Database dumps do not contain screenshot bytes. [Supabase backup documentation](https://supabase.com/docs/guides/platform/backups).

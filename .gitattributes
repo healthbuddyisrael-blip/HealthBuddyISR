@@ -1,0 +1,2 @@
+# Preserve the exact reviewed migration bytes and their release checksums.
+supabase/migrations/*.sql -text

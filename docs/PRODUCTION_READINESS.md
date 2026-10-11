@@ -1,289 +1,182 @@
-# Health Buddy production readiness — pre-release review
+# Health Buddy — final pilot release gate
 
-Reviewed October 11, 2026. **NO-GO for production execution.** The shared-reporting
-candidate has passed managed staging verification and the read-only release
-review, but validated production backups/recovery and a frozen candidate Git
-commit are still missing. Final production authorization has not been granted.
-The latest instruction authorizes prerequisite verification only and supersedes
-any earlier interpretation of “continue” as release authorization.
+October 11, 2026, refreshed production inspection at 18:46 UTC. **NO-GO pending one essential: an encrypted production database backup.** The PostgreSQL password was not found in inspected authorized configuration. No password reset, production migration, deployment, record write, export to staging or paid infrastructure occurred.
 
-No production application, database, Auth configuration, records, Storage,
-environment variables or deployment were changed. Production inspection used
-GET requests and constant SELECTs in explicit READ ONLY transactions. No real
-participant data was copied to staging. No infrastructure upgrade was made.
+## Release candidate and evidence
 
-## Readiness gates and current production baseline
+The frozen candidate is the local branch `release/shared-daily-reporting` in
+`C:/Work/Longivity/.local-postgres/healthbuddy-release-candidate`.
+The exact final commit SHA, bundle path/checksum and staging build identity are recorded in
+`.local-postgres/release-recovery/release-candidate.json`; independently checked in
+`frozen-verification.json` in that directory. The final release handoff records the SHA below this report. GitHub push is unnecessary for the CLI release; an offline Git bundle is preserved outside the application repository in `C:/Work/HealthBuddyBackups` with owner-only Windows access.
 
-| Gate                                     | Result                         | Concrete evidence                                                                                                                                       |
-| ---------------------------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Production migration baseline            | PASS                           | Fourteen exact versions through `20261011000100`; no capability function or daily revision table; PostgreSQL 17.11; READ ONLY confirmed                 |
-| Production deployment                    | PASS                           | `dpl_FRgSMjxcVDYhgRFGU2KjfQtWoKUr`, READY, target production, existing app aliases                                                                      |
-| Source baseline correspondence           | PASS for application           | All 139 compared deployed app/config file UIDs match preserved checkout `6a43ce4a7000ca57b836b99e2f7afe12dbdbe98f`                                      |
-| Reviewed migrations / capability 3       | PASS                           | Exact file/bundle hashes; four actual staging function definitions compared with reviewed migration and live production weekly function                 |
-| Managed reporting / weekly compatibility | PASS in staging                | Actual Auth/RLS/Storage/API/browser/race/migration/rollback evidence below                                                                              |
-| Candidate equals tested source           | PASS for application bytes     | All 144 compared staging app/config files match staged source; current root matches except intentionally excluded staging preflight wrapper             |
-| Exact tested candidate commit            | NOT SATISFIED                  | Staging was CLI-deployed from unversioned source; root has no Git repository; no candidate commit exists; deployment metadata has no Git SHA            |
-| Production managed database backups      | NOT AVAILABLE in inspected API | GET backups HTTP 200, `backups: []`, `pitr_enabled: false`; scheduling, retention and restore-to-new-project entitlements disabled                      |
-| Independent database backup              | UNVERIFIED / BLOCKING          | No backup archive found in inspected local artifact directories; no off-site archive or validated operator recovery access provided                     |
-| Production evidence inventory            | PASS for current inventory     | Zero Storage objects and zero weekly evidence references; only existing private weekly bucket; daily bucket not installed                               |
-| Storage backup/restore readiness         | UNVERIFIED / BLOCKING          | No established object-backup automation/archive; full byte restoration not rehearsed; empty production inventory does not prove future coverage         |
-| Production environment                   | PARTIALLY VERIFIED             | Public database/app origins match production; staging flags and local WASM override absent; required server fields exist but are sensitive/write-only   |
-| Recovery of sensitive configuration      | UNVERIFIED                     | No verified separate recovery source for context, SMTP, service credentials or Auth provider configuration; GET cannot retrieve Vercel sensitive values |
-| Final authorization                      | REQUIRED                       | No migration, production build/deploy, restore, password reset, key rotation or paid resource authorized by this review                                 |
+All 141 manifest application/package/build files match successful managed staging deployment
+`dpl_BrMiaubYGP9pZ3M5U2nHJguEZFkp`. The stage-only preflight wrapper is excluded.
+Manifest SHA-256: `267fe408b13e5dbc1be29610fa9f60bb78a2673bd1b17143691122b8d91fb110`.
+Lockfile SHA-256: `8487e84ee3476b8aadd5b058d811327aa412c8da4ddedec4f6d6382913c2ad55`.
+No functional changes or repeated managed tests were made during this fast-track review.
+Git line-ending normalization of migrations was caught during final verification and corrected with
+`.gitattributes`; committed migration bytes must match all 16 reviewed source hashes.
 
-Database inspection at `2026-10-11T17:45:27.665Z` found five profiles/Auth users,
-two assignments, two pilot enrollments, three legacy daily rows, no manual pilot
-weekly rows and no Storage objects. These counts are an inventory, not a backup
-or a full real-data preservation fingerprint. RLS is enabled on inspected
-daily, enrollment, assignment and weekly tables. Existing daily constraints
-include `UNIQUE (trainee_id, date)`, finite dates and non-negative steps.
-Auth's admission hook is enabled and its site URL remains the production app.
+| Essential gate | Result | Evidence |
+| --- | --- | --- |
+| Frozen candidate matches tested application | PASS after final byte verification | Git blobs against 141 manifest entries, both pending migrations, lockfile and offline bundle |
+| Production baseline unchanged | PASS | Deployment `dpl_FRgSMjxcVDYhgRFGU2KjfQtWoKUr` READY; exact 14 versions through `20261011000100`; capability/revision tables absent; inspected catalog and weekly function remain baseline |
+| Managed reporting/security tests | PASS, previously executed | 18 managed checkpoints, 12 browser groups, 4 boundary groups; actual Auth/RLS/Storage, shared edits, conflicts, revisions, reviews, summaries and weekly workflows |
+| Migration preservation / capability 3 | PASS, previously executed | Atomic bundle on populated reconstructed managed baseline; guard rejects wrong baseline; original values retained; live function review passed |
+| Application rollback on migrated schema | PASS, previously executed | Old weekly app reads/saves on schema 16; new weekly draft survives return to daily app; reports, revisions, reviews and evidence retained |
+| Empty production Storage | PASS | Fresh production catalog: 0 objects, 0 weekly screenshot references; private weekly bucket unchanged |
+| Encrypted production database backup | BLOCKED | No inspected PostgreSQL password; provider backups empty; PITR false; backup operator exits before connection/export |
+| Production origin/configuration routing | PASS for inspected fields | Production Vercel/Supabase origins correct; staging flags/compiler override absent; required server variable names present |
+| Final production execution approval | REQUIRED after backup | Preparation only is authorized |
 
-Sanitized inspection artifacts are under
-`.local-postgres/production-prerequisites/`: `provider-readonly.json`,
-`deployed-source-comparison.json`, `extended-source-review.json`,
-`live-function-review.json`, `local-readonly.json`, `secret-readability.json`
-and `secret-coverage.json`. Existing operator credentials stayed in memory.
-The production SQL-query endpoint uses POST, but every submitted query was
-constant SELECT SQL enclosed by `BEGIN READ ONLY` / `COMMIT`.
+Production inventory: 5 profiles/Auth users, 2 assignments, 2 pilot enrollments,
+3 legacy daily rows, 0 manual pilot weekly rows. Counts/catalog checks are not a full
+real-data fingerprint or backup. Provider evidence is in
+`.local-postgres/production-prerequisites/provider-readonly.json`.
 
-## Migration review and exact order
+## Reviewed source and migrations
 
-Dependencies are the original fourteen migrations, existing profiles/roles,
-assignments/enrollment, `daily_steps`, Jerusalem calendar functions, targets,
-weekly coaching/manual reporting and managed Storage schemas. Do not deploy the
-superseded coach-only extension or merge it heuristically into this migration.
+Production application/configuration file hashes match preserved baseline commit
+`6a43ce4a7000ca57b836b99e2f7afe12dbdbe98f`: 139 app/config files; across 177 uploaded source files,
+176 match, with one documentation-only difference reviewed separately. Existing review artifacts
+`extended-source-review.json`, `review.diff`, `live-function-review.json` retain the complete review.
+Nineteen runtime files change: shared daily UI/actions, role routing, canonical reporting/aggregation,
+revision-aware admin review, fail-closed compatibility and isolated development configuration.
+Auth/invitations, existing weekly coaching actions and dependencies are preserved.
+Daily submission uses the user's session, with ownership/current-assignment enforced in PostgreSQL;
+admin-only review and private evidence policies were exercised against managed Supabase.
+The hosted conflict fix was reviewed against actual staging and production function bodies.
 
-| Order | Migration                                    | Changes and preservation                                                                                                                                                                                                                                                                  |
-| ----- | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 15    | `20261011000200_pilot_daily_reporting.sql`   | Extends canonical `daily_steps` with screenshot, revision and creator/editor snapshots; adds immutable revision/review tables, assigned-coach policies, eligible-date/evidence locks, shared save and admin-review RPCs, private daily bucket and daily overview; introduces capability 2 |
-| 16    | `20261011000300_reporting_conflict_http.sql` | Replaces explicit business-conflict SQLSTATE `40001` with `PT409` in four existing functions; updates only the new reporting configuration row to capability 3; notifies PostgREST to reload schema                                                                                       |
+| Order | File | SHA-256 |
+| --- | --- | --- |
+| 15 | `20261011000200_pilot_daily_reporting.sql` | `2b23aab97a7f4bb22901120fa93ae8bb690c481c53913e9ae71c7804e53c7bb2` |
+| 16 | `20261011000300_reporting_conflict_http.sql` | `090af40b85836db37d9b7362d91739a7857fa2d778c867214e77cb05e9ce0ec7` |
 
-Migration 15 does not insert synthetic activity, derive days from weekly averages,
-rewrite old activity fields or change historical coaching/manual weekly rows.
-Existing daily rows acquire revision 0 and nullable unknown attribution/evidence.
-Their original values are captured as revision 0 when first corrected, without
-inventing the original reporter. Foreign keys restrict removal of audited
-history. New images have immutable unique keys; no application UPDATE/DELETE
-policy is added for daily evidence. Current assignment and trainee ownership
-are enforced in SQL, not just UI. Explicit answers and evidence are required for
-eligible pilot daily submissions; zero steps is valid.
+Migration 15 extends canonical `daily_steps` and adds revisions, review history, private daily
+evidence and shared save/review RPCs. Unique trainee/date, expected revision locking, assigned-coach
+and trainee permissions, explicit workouts, zero steps and Jerusalem/enrollment date validation
+are enforced. Legacy values remain unchanged, with revision 0 and unknown attribution/evidence;
+historical weekly records are retained. It initially exposes capability 2.
 
-Migration 16 reconstructs four functions with `pg_get_functiondef`, replacing
-only the two supported spellings of explicit conflict raises. It aborts on an
-unconverted `40001`. Actual staging function bodies for daily write/save/review
-match migration 15 with that substitution. The entire staging weekly save
-definition matches the live production definition with only that substitution;
-production's current body matches migration 14. Signatures, security mode,
-ownership and grants remain intact. Business conflicts return HTTP 409 instead
-of provoking the hosted retry loop documented by
-[Supabase](https://supabase.com/docs/guides/troubleshooting/high-cpu-and-infinite-transaction-retries-when-using-custom-error-codes-in-rpc-functions-77326b).
+Migration 16 changes explicit business-conflict SQLSTATEs in four functions from `40001` to
+`PT409`, retaining function security/grants, and exposes capability **3**. Both migrations are
+required before the new app. The old app remains compatible; a weekly conflict may show a generic
+error but remains safely rejected. Supabase documents the hosted retry issue in its
+[troubleshooting guide](https://supabase.com/docs/guides/troubleshooting/high-cpu-and-infinite-transaction-retries-when-using-custom-error-codes-in-rpc-functions-77326b).
 
-The app's `src/lib/pilot/compatibility.ts` requires exactly capability **3**.
-`loadPilotOverview`, `loadPilotDetail` and daily save fail closed for absent,
-version-2 or otherwise incompatible capabilities. Applying only migration 15
-is insufficient. Migration-first ordering is mandatory; the old weekly app
-continues operating after both additive migrations, as rehearsed in staging.
+The offline builder `scripts/build-daily-release-bundle.mjs` checks all original/pending hashes
+and creates `.local-postgres/managed-staging-verification/approved-baseline-release.sql`.
+Bundle SHA-256: `a3d78c22800b6036ee7b0cf16c49485dc208ede375a4aa1fbccb5b0907bf0066`.
+It has one outer transaction, exact schema-14 guard, ordered migrations/history inserts and cache reload.
+Do not reset the database, replay original migrations or run a blind linked-project push.
 
-Reviewed SHA-256 values:
+## Backup and password resolution
 
-| Artifact              | SHA-256                                                            |
-| --------------------- | ------------------------------------------------------------------ |
-| Migration 15          | `2b23aab97a7f4bb22901120fa93ae8bb690c481c53913e9ae71c7804e53c7bb2` |
-| Migration 16          | `090af40b85836db37d9b7362d91739a7857fa2d778c867214e77cb05e9ce0ec7` |
-| Atomic release bundle | `a3d78c22800b6036ee7b0cf16c49485dc208ede375a4aa1fbccb5b0907bf0066` |
+Production backups API returned `backups: []`, `pitr_enabled: false`. Free is not assumed to
+provide PITR. Existing Vercel production variables, local operator configuration, process environment
+and Windows Supabase CLI credential targets contain no available production PostgreSQL password.
+The CLI credential is a Management API access token, not a database password.
+No remote backup was attempted without credentials. See [database recovery](DATABASE_RECOVERY.md).
 
-The prepared bundle is
-`.local-postgres/managed-staging-verification/approved-baseline-release.sql`.
-`scripts/build-daily-release-bundle.mjs` generates it offline after checking all
-original and pending migration hashes. It strips the daily file's leading UTF-8
-BOM only from submitted SQL, combines both bodies/history inserts in one outer
-transaction, and rejects anything except the exact fourteen migration versions
-with no existing capability function. The guard is a version check, not a full
-schema-drift proof: repeat the reviewed live catalog/function preflight before
-execution. Do not rerun original migrations or use a reset command.
+The live application uses Supabase HTTPS clients with URL/publishable/service keys, not a
+PostgreSQL password. There are no database URL/password variables in Vercel, no deployed Vercel
+crons, no Edge Functions and no installed application cron schema. Inspected database sessions
+were provider services/Management API; dormant external consumers cannot be excluded.
+See [password reset review](DATABASE_PASSWORD_ROTATION_REVIEW.md).
 
-All existing rows' original columns and identifiers should remain unchanged.
-The new configuration row, new columns and migration history are intended
-differences. A migration failure before commit rolls back through the transaction;
-for a network timeout, inspect history/capability before deciding whether the
-transaction committed. Never blindly retry after an ambiguous outcome.
-DDL briefly locks existing daily tables; production currently has three rows,
-but sustained load and lock contention have not been measured.
+Fastest safe resolution: an authorized owner retrieves the existing password from their password
+manager and supplies it through a private operator prompt. If unavailable, separately approve
+one controlled production PostgreSQL password reset after confirming any external SQL clients.
+Update only direct/pooler SQL consumers and backup/migration tools. No Vercel app variable change
+is indicated by this audit. Then run the encrypted backup and integrity verification, refresh the
+empty Storage check, and request explicit release approval. Do not paste the password into chat.
 
-## Source review since deployed baseline
+## Exact prepared release sequence — NOT EXECUTED
 
-Vercel's GET-only deployment file tree was compared with local SHA-1 content
-hashes. Every compared production app/config file matches the preserved clean
-checkout. Across all 177 uploaded production source files, 176 match that
-checkout; the sole discrepancy is `docs/PILOT_WEEKLY_REPORTING.md`. Its actual
-deployed content was retrieved and reviewed: the checkout contains later
-verification/publication notes and deployment-ID corrections. This is a
-documentation difference, not an application difference.
+From `C:/Work/Longivity`, with production password securely injected into the operator process
+(never in command text), execute the authorized read-only backup:
 
-Nineteen source files changed: fifteen modified and four added. Reviewed scope:
+~~~powershell
+node scripts/recovery/backup-database.mjs production
+node scripts/verify-production-prerequisites.mjs
+node scripts/recovery/verify-frozen-release.mjs
+node scripts/build-daily-release-bundle.mjs
+Get-FileHash .local-postgres/managed-staging-verification/approved-baseline-release.sql -Algorithm SHA256
+~~~
 
-| Files                                                                                                                           | Review result                                                                                                                                                                                      |
-| ------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/app/app/page.tsx`, `src/app/admin/pilot/page.tsx`, `src/app/coach/page.tsx`, `src/app/coach/trainees/[traineeId]/page.tsx` | Daily routing/current-week selection, validated admin coach filter and labels; existing role guards retained                                                                                       |
-| `src/app/pilot/actions.ts`                                                                                                      | Own trainee/current assigned coach checks, strict input/date/evidence checks, user-session uploads/RPCs, expected revision and PT409 handling; admin-only review; no daily service-role write path |
-| `src/lib/pilot/server.ts`, `model.ts`, new `daily.ts`, new `compatibility.ts`                                                   | Capability gate, canonical daily loads, nullable legacy values, paginated revisions/reviews, private 120-second URLs, target/day aggregation and separate manual history                           |
-| New `src/components/pilot/daily-workspace.tsx`, new `daily-overview.tsx`, existing `report-workspace.tsx`, `overview.tsx`       | Shared editor, backfill/history, creator/editor attribution, admin-only review controls, activity versus responsibility statistics, partial averages and missing/evidence coverage                 |
-| `src/components/coach/trainee-list.tsx`, `src/components/layout/role-navigation.tsx`                                            | Updated descriptions/navigation for both reporting actors                                                                                                                                          |
-| `src/components/coaching/checkin-dialog.tsx`, `coach-weekly-calls.tsx`                                                          | Deferred server-action import and Sunday–Saturday label; existing coaching save action/database model unchanged                                                                                    |
-| `src/lib/env/schema.ts`, `server.ts`                                                                                            | Loopback-by-default development; exact separate staging reference matching and production origin guards; no relaxation of Auth or RLS                                                              |
+Proceed only when the production backup result is PASS and its encrypted archive exists outside
+the repository. Recheck production baseline and reviewed catalog/function definitions; confirm no
+unexpected drift. Final approval must identify the recorded commit and both migrations.
 
-`package.json` changes test scripts only. Dependency declarations and lockfile
-are unchanged. Existing Auth/invitation, coaching action and non-pilot activity
-implementations remain unchanged. Tests add daily scenarios, migration
-preservation and capability checks, and update old UI/environment assertions.
-Local fixture/gateway tools use explicit loopback targets. Managed fixture,
-verification, snapshot and rehearsal tools use an exact staging allowlist and
-identity check; they are never production operators. Reconstruction scripts
-contain staging-only DDL in rolled-back transactions and must never be used
-as a production rollback. Provision/deploy helpers are staging-only; new
-prerequisite helpers contain GET/READ ONLY inspections only.
+**Only after explicit migration/deployment approval**, use the privately inspected production
+session-pooler metadata and password in the child environment. The following commands are prepared,
+not executed; they avoid password arguments and do not disable RLS:
 
-Current application bytes match the tested staging deployment
-`dpl_BrMiaubYGP9pZ3M5U2nHJguEZFkp`. Its manifest SHA-256 is
-`267fe408b13e5dbc1be29610fa9f60bb78a2673bd1b17143691122b8d91fb110`.
-The 142-file manifest comprises 136 source files, five package/build files and
-the staging preflight wrapper. The broader deployed comparison also includes
-unchanged `.npmrc` and `components.json`. All 144 match the staging source copy;
-all production-candidate counterparts match except the excluded wrapper.
-Generated `next-env.d.ts` and deployment ignore/config files are tracked
-separately from this application equivalence claim.
+~~~powershell
+$prodPooler = (Get-Content .local-postgres/release-recovery/production-pooler-private.json -Raw | ConvertFrom-Json)[0]
+$env:PGHOST = $prodPooler.db_host
+$env:PGPORT = '5432'
+$env:PGUSER = $prodPooler.db_user
+$env:PGDATABASE = $prodPooler.db_name
+$env:PGSSLMODE = 'require'
+$env:PGCONNECT_TIMEOUT = '15'
+# SUPABASE_DB_PASSWORD must already have been supplied privately; never echo it.
+$env:PGPASSWORD = $env:SUPABASE_DB_PASSWORD
+try {
+  & 'C:/Program Files/PostgreSQL/17/bin/psql.exe' -X -v ON_ERROR_STOP=1 -f .local-postgres/managed-staging-verification/approved-baseline-release.sql
+  if ($LASTEXITCODE -ne 0) { throw 'Stop: inspect transaction outcome before retrying.' }
+} finally { Remove-Item Env:PGPASSWORD -ErrorAction SilentlyContinue }
+node scripts/verify-production-prerequisites.mjs
+~~~
 
-**This is not a staging-tested commit.** Neither CLI deployment carries a Git
-SHA and no new candidate commit exists. Freeze a reviewed, versioned source
-tree, record its commit and compare its application/migration hashes with this
-tested candidate before approval. Exclude private `.env`/artifact directories,
-generated builds, staging wrapper/configuration and production-linked
-`supabase/.temp` metadata. A fresh production build must use production values;
-do not promote the staging or loopback compiled artifact.
+Confirm 16 exact migration entries, capability 3 through an existing authorized user's session,
+RLS/private bucket policies and expected data preservation before deploying. Compare original-column
+fingerprints with the protected backup manifest; added columns/config/history are intended differences.
+A timeout has an ambiguous outcome: inspect history/capability, never blindly repeat the bundle.
 
-## Executed test evidence
+Deploy a fresh build from the clean frozen checkout using existing production Vercel settings.
+Do not promote the staging build or use root `.env.local` / staging project metadata:
 
-Full results are in [managed staging verification](MANAGED_STAGING_VERIFICATION.md).
-These tests were executed earlier in this session against actual managed
-Supabase and Next.js; they were not rerun as production tests during this review.
+~~~powershell
+Set-Location C:/Work/Longivity/.local-postgres/healthbuddy-release-candidate
+$env:VERCEL_PROJECT_ID = 'prj_bklAVENLvlS19AuDlcxoiXQqYNaX'
+$env:VERCEL_ORG_ID = 'team_z0KETHp3VJgMrQmIl3xCpk9s'
+# Confirm HEAD equals the approved SHA and git status is clean before this command.
+& node 'C:/Work/Longivity/.npm-cache/_npx/69f9afb961c37556/node_modules/vercel/dist/vc.js' deploy --prod --yes --scope hb-95c1
+~~~
 
-| Evidence                        | Actual result                                                                                                                                                                                                      |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `managed-results.json`          | 18 passed checkpoints: 17 final scenarios plus earlier capability-2 discovery; real Auth, both creators/edit directions, RLS denials, upload restrictions, history, reviews, concurrency and canonical aggregation |
-| `browser-results.json`          | 12 passed groups including trainee/coach server-action uploads/edits, renewed verification, admin dashboard, unrelated-coach denial and existing weekly coaching/manual saves                                      |
-| `boundary-results.json`         | 4 passed groups: realistic full synthetic week, URL expiry, direct REST/role-escalation/anonymous denials and evidence date binding                                                                                |
-| `release-bundle-rehearsal.json` | Exact atomic two-migration bundle on reconstructed populated managed baseline; original values preserved and entire rehearsal rolled back                                                                          |
-| `release-guard-results.json`    | Wrong/already-migrated baseline rejected before DDL; history/capability unchanged                                                                                                                                  |
-| Rollback/restoration evidence   | Old weekly staging app reads/saves; 12 screenshot byte/metadata hashes and original rows unchanged; new weekly draft retained after daily app restored                                                             |
-| Fresh local review checks       | 102 tests passed, zero skipped/failed; typecheck, all-runtime-source ESLint, original-migration compatibility and credential-pattern scan passed                                                                   |
-| Fresh live function review      | All four conflict-handler comparisons passed; actual staging capability is 3                                                                                                                                       |
+The committed `.vercelignore` excludes local secrets, generated builds and test/operator artifacts.
+Retain the new deployment ID. Approved smoke scope is existing-account read-only checks of routing,
+weekly/daily pages, capability and authorization; do not create synthetic production accounts or reports.
 
-Fresh local logs: `unit-tests.log`, `typecheck.log`, `source-lint.log` under
-`.local-postgres/production-prerequisites/`. The 351-file credential-pattern
-scan passed; it is not a comparison with actual production secret values.
-Vercel GET confirms six required server fields are configured as `sensitive`
-and deliberately omits their values. Full production configuration validation,
-actual-secret comparison and secret recovery access remain UNKNOWN. This does
-not mean deployed credentials are absent or invalid.
+## Rollback and pilot residual risks
 
-## Database and Storage recovery coverage
+After a successful migration, roll back only the application:
 
-The actual production backup listing is empty and PITR is false. The inspected
-organization has no backup schedule/retention or restore-to-new-project
-entitlement. Supabase recommends independent exports for Free projects;
-database backups do not contain uploaded Storage bytes.
-[Official backup documentation](https://supabase.com/docs/guides/platform/backups).
-No accessible production recovery point has been established. Off-site backup
-existence is unknown, not disproved by a workspace search.
+~~~powershell
+& node 'C:/Work/Longivity/.npm-cache/_npx/69f9afb961c37556/node_modules/vercel/dist/vc.js' rollback https://health-buddy-israel.vercel.app --yes --scope hb-95c1
+~~~
 
-The [database procedure](DATABASE_RECOVERY.md) requires a consistent encrypted
-logical backup, Auth identities, application and custom private schema,
-roles/grants/RLS/functions/triggers, custom managed-schema policies, migration
-history and separate configuration/secret recovery. The provider-compatible
-export/restore treatment of managed schemas must be validated; a plain public
-schema dump or JSON inventory is insufficient. Use PostgreSQL tooling compatible
-with 17.11 and an approved direct/session connection with secrets outside command
-arguments. No database-password reset or privileged temporary-role creation was
-attempted to obtain that connection. Recovery must preserve authentication and
-foreign-key identities, with no permission weakening for validation.
-[Official logical recovery guide](https://supabase.com/docs/guides/platform/migrating-within-supabase/backup-restore).
+Before execution verify the CLI rollback target is the preserved production deployment
+`dpl_FRgSMjxcVDYhgRFGU2KjfQtWoKUr`; if it is not the immediately previous deployment, use
+`promote dpl_FRgSMjxcVDYhgRFGU2KjfQtWoKUr --yes --scope hb-95c1` instead.
+Keep the additive schema, daily rows, revisions, reviews and files. No destructive down migration.
+App rollback does not revoke new reporting RPCs. Any incident write-freeze or database restore
+requires separate reviewed authorization; preserve current state and reconcile writes after backup.
 
-Production currently has no screenshot objects to export. Nevertheless,
-[Storage recovery](STORAGE_RECOVERY.md) needs an independent encrypted byte
-archive for both weekly and future daily buckets, all pages/keys including old
-revisions and orphans, MIME/size/SHA-256 manifest and a coordinated database
-recovery point. Re-list immediately before release because this inventory can
-change. Bucket metadata alone is insufficient. Restore through supported
-Storage APIs to exact private keys, never by fabricating metadata rows or
-silently overwriting differing evidence.
+Pilot tradeoffs accepted in scope by the fast-track instruction: no PITR, no full production-derived
+restore rehearsal, no new infrastructure or repeated passed tests. Synthetic database recovery already
+matched all 48 protected table fingerprints; managed Storage recovery restored all 19 synthetic files.
+These support the procedure but do not establish a production backup.
 
-No full database/Auth backup restore or Storage archive re-upload was executed.
-The application rollback and transactional migration rehearsals establish
-retention, not disaster recovery. Recovery-point objective, recovery time,
-retention, archive encryption/access, off-site copies, recovery operator access
-and reconciliation of later writes remain unverified. Real participant data
-must not be restored into the synthetic staging project. A separately approved
-protected recovery target is required for real-data recovery; paid resources
-need separate cost approval. Synthetic restoration can test procedures, but
-cannot establish coverage of an unvalidated production export.
+Remaining disclosed limitations: snapshot recovery loses later writes; local archive/key require this
+Windows user's profile and have no verified off-site escrow; SMTP/context-secret recovery is not fully
+rehearsed; screenshots are human-reviewed, not authenticated by OCR; partial/unverified activity remains
+explicitly labelled; immutable reviews require a new revision to reconsider evidence; separate upload/save
+can leave private orphan files. These are not additional mandatory release gates for this two-participant
+pilot. Future screenshot bytes must be backed up independently of database metadata.
 
-## Rollback and eventual release procedure — not executed
-
-1. Resolve backup/recovery and candidate-commit gates. Record protected exports,
-   verified restore results, operator access and commit-to-staging hash mapping.
-   Accept residual product limitations below. Obtain explicit final approval
-   naming production project, candidate commit, both migrations and smoke scope.
-2. Immediately recheck production Vercel ID, exact fourteen migration versions,
-   relevant catalog/function signatures/policies, current evidence inventory and
-   backup freshness. Capture protected original-column data fingerprints for
-   profiles, assignments, enrollment, activity, goals and coaching/manual history.
-3. Verify both file hashes and atomic bundle hash/target. Execute the bundle once
-   only through the approved operator. It records migrations 15 then 16 inside
-   one transaction. Do not reset/link-and-push blindly from the root workspace.
-4. Before deploying, verify sixteen history entries, capability 3 as an authorized
-   user, PostgREST cache/grants/signatures, RLS and private evidence policies.
-   Compare protected before/after values excluding intended added columns.
-   Stop on any unexpected change or ambiguous transaction outcome.
-5. Build the frozen source fresh for production Vercel
-   `prj_bklAVENLvlS19AuDlcxoiXQqYNaX` using existing protected production settings.
-   Keep staging flags/wrapper, local compiler override and test data out. Validate
-   environment compatibility and the new build's credential exposure. Deployment
-   to Supabase `jvfevkatchjmajrioxod`/production Vercel remains approval-gated.
-6. Perform approved read-only smoke checks and monitor weekly compatibility,
-   daily reads, conflicts, authorization failures and pending reviews. Synthetic
-   production accounts, evidence uploads and real reporting writes need separate
-   explicit scope; staging test runners must not run against production.
-
-If the bundle fails, retain the old app and verify rollback of its transaction.
-If app behavior regresses after a successful migration, restore the existing
-production deployment `dpl_FRgSMjxcVDYhgRFGU2KjfQtWoKUr` and keep capability 3,
-daily rows, revisions, reviews and images. The old app may show a generic message
-for a server-side PT409 weekly race; safe rejection is retained. Restoring an app
-does not undo database data and does not automatically revoke new RPC access.
-
-There is no destructive down migration. Any required write freeze must be
-separately reviewed/authorized for RPCs, direct daily writes and uploads without
-disabling RLS or deleting history. For corruption or full recovery, preserve
-current state, restore database and bytes into the approved recovery target,
-validate Auth/RLS and reconcile post-backup writes before separately authorized
-cutover. An in-place production restore was neither performed nor authorized.
-
-## Remaining risks and decision
-
-| Priority | Outstanding item                                                                                 | Required resolution                                                                                                           |
-| -------- | ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
-| P0       | No validated production database recovery point                                                  | Establish protected consistent backup and verified recovery; define retention/RPO/RTO and operator access                     |
-| P0       | Storage/configuration recovery not established                                                   | Approve independent byte backup and secret recovery; test restore procedure without using real data in staging                |
-| P0       | No frozen staging-tested candidate commit                                                        | Create/review versioned candidate, record exact SHA and verify app/migration equivalence; production build remains unexecuted |
-| P1       | Upload/save are separate; private orphans possible                                               | Retention/monitoring policy; future cleanup must preserve every revision reference                                            |
-| P1       | One immutable final review per revision                                                          | No review reversal; a new correction/revision requires new review                                                             |
-| P1       | Legacy authors/workouts/evidence unknown; pending/rejected activity remains in reported averages | Preserve explicit unknown/review labels; administrators must use verification coverage alongside averages                     |
-| P2       | Large histories, signed-URL batches, shared Free quotas/pause and sustained load                 | Scale/soak and pagination/signing review before expanding beyond pilot                                                        |
-| P2       | Broader OAuth/email/device and screenshot authenticity                                           | Not part of daily managed suite; no OCR/authenticity automation claimed                                                       |
-
-**Decision: NO-GO now.** Application/migration evidence supports the candidate;
-release control and recoverability do not yet meet the gates. Do not request or
-execute final production approval as though those checks passed. After the
-blocking prerequisites are resolved and this report is refreshed, stop for the
-user's explicit final migration/deployment approval.
+**Decision: NO-GO solely because no production backup has been captured.** After password resolution
+and a verified encrypted export, the candidate is eligible for final approval; do not execute production
+migrations/deployment without it.

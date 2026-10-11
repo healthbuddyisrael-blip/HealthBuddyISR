@@ -17,5 +17,5 @@ for(const [name,ref] of [['production','jvfevkatchjmajrioxod'],['staging','aemho
   }
 }
 const stage=JSON.parse(readFileSync('.local-postgres/managed-staging-verification/staging-secrets.json'));
-result.stagingDBPasswordPresent=typeof stage.dbPassword==='string'&&stage.dbPassword.length>0;
+result.stagingDBPasswordPresent=typeof stage.databasePassword==='string'&&stage.databasePassword.length>0;
 writeFileSync(directory+'/access-inspection.json',JSON.stringify(result,null,2));console.log(JSON.stringify(result,null,2));

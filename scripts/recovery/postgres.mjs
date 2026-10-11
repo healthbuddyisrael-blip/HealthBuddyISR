@@ -19,11 +19,11 @@ export function runPG(program,args,{connection,input,readOnly=true}={}){
  if(connection.ref==='jvfevkatchjmajrioxod'&&!readOnly)throw Error('Production writes forbidden');
  if(!readOnly&&connection.ref!=='local-recovery')throw Error('PostgreSQL restore writes are restricted to the isolated local recovery cluster');
  if(connection.ref==='jvfevkatchjmajrioxod'&&!['pg_dump','pg_dumpall','psql'].includes(program))throw Error('Production export/read tools only');
- if(program==='psql'&&readOnly)args=['-c','begin read only;',...args,'-c','commit;'];
+ if(program==='psql'&&readOnly)args=['-c','begin read only;','-c',"set local timezone='UTC';",...args,'-c','commit;'];
  const environment={...process.env,PGHOST:connection.host,PGPORT:connection.port,PGUSER:connection.user,PGDATABASE:connection.database,PGPASSWORD:connection.password??'',PGCONNECT_TIMEOUT:'15',PGSSLMODE:connection.ref==='local-recovery'?'disable':'require',PGOPTIONS:readOnly?'-c default_transaction_read_only=on':''};
  delete environment.PGSERVICE;delete environment.PGSERVICEFILE;
  const r=spawnSync(bin+program+'.exe',args,{input,env:environment,stdio:['pipe','pipe','pipe'],windowsHide:true,maxBuffer:100*1024*1024,timeout:program==='pg_dump'?240000:60000});
- if(r.status!==0){const stderr=(r.stderr??Buffer.alloc(0)).toString();const safe=stderr.replaceAll(connection.password??'impossible-private-token','[REDACTED]').slice(0,700);throw Error('PostgreSQL '+program+' failed ('+(r.error?.code??r.status)+'): '+safe);}
+ if(r.status!==0){const stderr=(r.stderr??Buffer.alloc(0)).toString();const safe=connection.ref==='jvfevkatchjmajrioxod'?'Production error details suppressed to protect records and credentials':stderr.replaceAll(connection.password??'impossible-private-token','[REDACTED]').slice(0,700);throw Error('PostgreSQL '+program+' failed ('+(r.error?.code??r.status)+'): '+safe);}
  return r.stdout;
 }
 export function localConnection(database){if(!/^healthbuddy_recovery_[a-f0-9]+$/.test(database))throw Error('Fresh local recovery database required');return {ref:'local-recovery',host:'127.0.0.1',port:'55441',user:'postgres',database};}

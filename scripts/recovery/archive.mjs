@@ -7,7 +7,7 @@ export const backupRoot='C:/Work/HealthBuddyBackups';
 const keyFile=backupRoot+'/recovery-key.dpapi';
 export const hash=data=>createHash('sha256').update(data).digest('hex');
 function dpapi(action,bytes){return Buffer.from(execFileSync('powershell.exe',['-NoProfile','-File',resolve('scripts/recovery/protect-key.ps1'),'-Action',action],{input:bytes.toString('base64'),encoding:'utf8',stdio:['pipe','pipe','pipe'],windowsHide:true}),'base64');}
-function key(){if(!existsSync(keyFile)){const bytes=randomBytes(32);writeFileSync(keyFile,dpapi('protect',bytes));bytes.fill(0);}return dpapi('unprotect',readFileSync(keyFile));}
+function key(){if(!existsSync(keyFile)){const bytes=randomBytes(32);const protectedKey=dpapi('protect',bytes);bytes.fill(0);try{writeFileSync(keyFile,protectedKey,{flag:'wx'});}catch(error){if(error.code!=='EEXIST')throw error;}}return dpapi('unprotect',readFileSync(keyFile));}
 export function archive(name,entries,manifest){
  if(!/^[a-z0-9-]+$/.test(name))throw Error('Safe archive name required');
  mkdirSync(backupRoot,{recursive:true});

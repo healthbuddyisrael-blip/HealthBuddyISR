@@ -1,61 +1,44 @@
-# Health Buddy private screenshot recovery procedure
+# Health Buddy — private evidence backup and recovery
 
-**Read-only production check, October 11, 2026:** `storage.objects` contains zero
-objects and there are zero weekly screenshot references. Only private
-`pilot-step-evidence` exists; `trainee-daily-evidence` awaits the pending migration.
-No production image archive exists in inspected local artifacts, and no full
-Storage restore was validated. Off-site archives remain unknown. Re-enumerate
-before any approved release; today's empty inventory does not establish future
-backup coverage. See [production readiness](PRODUCTION_READINESS.md).
+Production read-only inspection at 18:46 UTC, October 11, 2026: **0 Storage objects, 0 weekly evidence
+references**. The existing weekly bucket is private; the daily bucket awaits migration 15. No production
+files were copied or altered. Refresh this inventory immediately before the approved release.
 
-This procedure is separate from database recovery. Supabase database backups
-include Storage metadata, **not the uploaded file contents**.
-[Supabase backup documentation](https://supabase.com/docs/guides/platform/backups).
-No production images were copied or restored during staging verification.
+## Executed managed synthetic restoration
 
-## Backup
+`scripts/recovery/storage.mjs` is explicitly allowlisted to staging `aemholwekauwfaiotjqg` and
+asserts synthetic Auth users. It backs up all objects as encrypted bytes with exact bucket/key/MIME,
+size/SHA-256, private bucket configuration, policies and report/revision references.
+Archive: `C:/Work/HealthBuddyBackups/staging-storage-1791743708123.hbb`;
+SHA-256 `e02c028f6a0fbe314547aa4eac27e5265be196283ff0e41e7e51e5917df8762f`.
+AES-GCM reopening/checksums PASS. Owner-only access and DPAPI key limitations are described in
+[database recovery](DATABASE_RECOVERY.md).
 
-Use a designated authorized operator to export bytes from both private buckets:
-`trainee-daily-evidence` and historical `pilot-step-evidence`. List all objects
-with pagination, including older revision images and unreferenced uploads.
-Retaining only the current report's image loses correction history.
+Managed Storage restore completed at 18:37:29 UTC: all 19 synthetic files were removed through the
+authorized Storage API, absence checked, then restored from encrypted bytes to the exact keys/MIME.
+All SHA-256 values match. All 19 database references resolve; daily/revision/review/weekly values,
+bucket configuration and policies were preserved. Real managed Auth signed reads pass for trainee,
+assigned coach and admin; unrelated coach, anonymous signing and public access are denied.
+Provider object UUIDs/timestamps are recreated by the Storage API; exact file keys/bytes and report
+references remain intact. This was a real restoration, beyond the earlier application rollback retention test.
 
-Keep an encrypted, access-controlled object archive and manifest containing:
+Evidence: `.local-postgres/release-recovery/storage-backup.json` and `storage-restore.json`.
 
-- Bucket and exact object key; trainee/date association comes from the key and
-  database references, not a filename supplied by an end user.
-- Byte count, MIME type, SHA-256, available object identifiers/metadata and the
-  export's UTC recovery point.
-- The associated database backup identifier and report/revision references.
+## Future production procedure — not executed
 
-Do not archive signed URLs as permanent evidence links: they expire and contain
-bearer tokens. Download bytes through authenticated access; redact tokens from
-logs. Validate archive checksums and record export failures. Protect credentials
-separately and never commit image archives or participant manifests.
+1. Use authorized Storage credentials to enumerate both private buckets with pagination, retaining
+   current and historical revision evidence plus orphan uploads. Current-stage tool is staging-only;
+   do not change its allowlist or use it as a production recovery runner.
+2. Export encrypted bytes/manifests independently of the database snapshot and link recovery points.
+   Signed URLs expire; store object keys, not bearer URLs. Never commit records/screenshots/credentials.
+3. In an approved recovery target, restore supported private bucket configuration/custom RLS and
+   upload bytes through Storage API to original keys. Do not fabricate `storage.objects` rows.
+4. If a key already exists, compare its bytes. Never overwrite different evidence silently. Retain
+   orphans and historical files until explicitly reviewed retention cleanup.
+5. Validate every database reference and checksum; preserve existing review/revision attribution.
+   Re-test authorized signed reads and unrelated/anonymous denials before cutover.
 
-## Restore
-
-1. Restore into an approved isolated recovery project with the matching database
-   recovery point. Confirm both buckets are private, their limits/MIME rules are
-   correct, and the application's custom policies are installed.
-2. Restore objects through the supported Storage API to their original bucket
-   and object key. Coordinate metadata restoration with the database procedure;
-   do not insert/delete `storage.objects` rows to emulate file restoration.
-   Never use a public bucket as a recovery shortcut.
-3. If a destination key already exists, download and compare it. Preserve a
-   differing object for reconciliation; do not silently overwrite historical
-   evidence. Application roles retain no image update/delete permissions.
-4. Enumerate canonical and historical revision paths plus manual weekly paths.
-   Verify every referenced file's bytes/MIME/checksum, and identify missing files
-   and retained orphans separately. Restored screenshots keep their existing
-   review status/revision; restoration must not invent verification decisions.
-5. Test signed reads for the trainee, current assigned coach and admin; deny
-   unrelated users and anonymous/public access. Exercise a fresh upload/save and
-   correction with actual managed Auth while keeping historical images intact.
-6. Approve a reconciled recovery manifest before any production cutover. Keep the
-   original archive until recovery and the retention policy are signed off.
-
-Executed staging evidence: twelve synthetic private objects were downloaded and
-hashed before/after application rollback. Their bytes and metadata matched.
-That proves retention through the rehearsal; it is **not** a completed full
-Storage restore or disaster-recovery rehearsal.
+Empty production Storage means no screenshot bytes need exporting for this release. Ongoing object
+backup automation/production recovery are documented but not configured or claimed verified. An operator
+must establish independent byte snapshots once reporting begins; database metadata alone cannot recover
+screenshots. [Official backup limitations](https://supabase.com/docs/guides/platform/backups).
