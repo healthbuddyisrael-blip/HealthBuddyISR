@@ -42,7 +42,7 @@ select set_config('request.jwt.claim.sub','c0000000-0000-4000-8000-000000000002'
 select public.save_pilot_weekly_report(pg_temp.input());
 select pg_temp.assert_true((select status='draft' and call_completed and revision=1 from public.pilot_weekly_reports),'completed conversation can stay draft');
 select pg_temp.assert_true((select average_daily_steps=5000 and strength_workouts=1 and aerobic_workouts=2 and source='historical_daily' from public.pilot_weekly_figures),'draft never replaces daily history');
-select pg_temp.expect_error('select public.save_pilot_weekly_report(pg_temp.input())','40001');
+select pg_temp.expect_error('select public.save_pilot_weekly_report(pg_temp.input())','PT409');
 select pg_temp.expect_error($q$select public.save_pilot_weekly_report(pg_temp.input('submitted'),1)$q$,'23514');
 select pg_temp.expect_error($q$select public.save_pilot_weekly_report(pg_temp.input()||' {"week_start":"2026-10-11"}'::jsonb)$q$,'23514');
 select pg_temp.expect_error($q$select public.save_pilot_weekly_report(pg_temp.input()||' {"strength_workouts":-1}'::jsonb,1)$q$,'23514');
@@ -79,6 +79,9 @@ select set_config('request.jwt.claim.sub','c0000000-0000-4000-8000-000000000001'
 select pg_temp.assert_true((select count(*)=1 from storage.objects),'admin can inspect evidence');
 select pg_temp.assert_true((public.get_pilot_week_overview('2026-10-04')->'summary'->>'submitted')::int=1 and
   (public.get_pilot_week_overview('2026-10-04')->'summary'->>'conversations')::int=1,'selected-week admin summary');
+select pg_temp.assert_true((public.get_trainee_daily_overview('2026-10-04')->'participants'->0->>'average_daily_steps')::numeric=5000
+  and (public.get_trainee_daily_overview('2026-10-04')->'participants'->0->>'call_completed')::boolean,
+  'canonical activity ignores manual average, while existing submitted coaching interaction remains visible');
 select pg_temp.expect_error($q$select public.set_pilot_enrollment('c0000000-0000-4000-8000-000000000004','2026-10-11')$q$,'23514');
 reset role;
 create or replace function public.business_date(p_timestamp timestamptz default statement_timestamp()) returns date

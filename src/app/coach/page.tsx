@@ -29,7 +29,7 @@ export default async function CoachPage({
         </Button>
       </div>
       <Button asChild>
-        <Link href="/coach/pilot">דיווח ומעקב שבועי בפיילוט</Link>
+        <Link href="/coach/pilot">דיווח יומי ומעקב שבועי בפיילוט</Link>
       </Button>
       <Form action="/coach" className="flex flex-wrap items-end gap-3">
         <div className="min-w-40 flex-1">

@@ -42,7 +42,7 @@ export function CoachWeeklyCalls({
           : data.current?.call_completed
             ? "השיחה הושלמה ותועדה"
             : "השיחה עדיין חסרה"}
-        . נדרשת שיחת טלפון אישית אחת וסיכום קצר בכל שבוע (שני–ראשון).
+        . נדרשת שיחת טלפון אישית אחת וסיכום קצר בכל שבוע (ראשון–שבת).
       </p>
       <p className="whitespace-pre-wrap break-words text-sm">
         <strong>יעד מהשיחה האחרונה: </strong>

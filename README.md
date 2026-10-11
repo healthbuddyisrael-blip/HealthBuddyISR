@@ -2,6 +2,22 @@
 
 Hebrew, RTL step tracking for coaches and trainees. Authentication, invitations/email, trainee and coach dashboards, today-only target management, and read-only V1 admin analytics are implemented. Admins can inspect system metrics, coaches, trainees, and historical calendars using 7/30-day windows. Hosted Auth/provider/email integration still requires real configuration and verification.
 
+## Shared daily reporting — local release candidate
+
+Both trainees and assigned coaches can create and correct the same enrolled
+trainee/date report. Private screenshot evidence, attributed immutable revisions,
+stale-edit rejection, administrator review and Sunday–Saturday compliance are
+implemented locally. Existing weekly coaching and manual reports are preserved.
+This implementation has **not** been deployed or migrated to production.
+See [the implementation, migration plan and deployment checklist](docs/SHARED_DAILY_REPORTING_RELEASE.md)
+and [verification evidence](docs/SHARED_DAILY_VERIFICATION.md).
+
+For isolated testing, run `node scripts/setup-isolated.mjs`, build the app and
+run `npm run test:daily:isolated`. This replaces local environment values with
+loopback test configuration. Development/build rejects hosted Supabase unless an
+independent staging project is explicitly marked; the known production endpoint
+is blocked outside Vercel production. See the handoff for test prerequisites.
+
 ## Production release gate
 
 See [the release gate and deployment runbook](docs/PRODUCTION_RELEASE_GATE.md) for the current verdict, migration order, provider setup, hosted verification matrix, and operational limitations. Local success is not a production release approval.

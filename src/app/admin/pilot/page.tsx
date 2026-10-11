@@ -1,4 +1,5 @@
 import Form from "next/form";
+import { z } from "zod";
 import { requireRole } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { businessDate } from "@/lib/steps/model";
@@ -13,7 +14,12 @@ import { DataLoadError } from "@/components/shared/data-load-error";
 export default async function AdminPilotPage({
   searchParams,
 }: {
-  searchParams: Promise<{ reportWeek?: string; page?: string; q?: string }>;
+  searchParams: Promise<{
+    reportWeek?: string;
+    page?: string;
+    q?: string;
+    coach?: string;
+  }>;
 }) {
   await requireRole("admin");
   const query = await searchParams;
@@ -34,7 +40,11 @@ export default async function AdminPilotPage({
       `%${search.replace(/[%_\\]/g, "")}%`,
     );
   const [data, options] = await Promise.all([
-    loadPilotOverview(week, page),
+    loadPilotOverview(
+      week,
+      page,
+      z.uuid().safeParse(query.coach).success ? query.coach : undefined,
+    ),
     profiles,
   ]);
   if (!data || options.error)

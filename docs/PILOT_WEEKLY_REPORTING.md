@@ -1,5 +1,10 @@
 # Pilot weekly reporting
 
+Historical workflow reference: new requirements after the rollout are described
+in [Pilot daily reporting](PILOT_DAILY_REPORTING.md). The daily migration retains
+these weekly records and uses the existing separate weekly-call workflow for new
+weeks.
+
 ## Workflow
 
 An admin explicitly enrolls participants at `/admin/pilot`. Start dates are

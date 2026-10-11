@@ -1,6 +1,7 @@
 "use client";
 /* eslint-disable @next/next/no-img-element -- Private signed images and local blob previews must not be cached by the image optimizer. */
 import Link from "next/link";
+import { DailyWorkspace } from "./daily-workspace";
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -47,6 +48,14 @@ export function ReportWorkspace({
       if (preview) URL.revokeObjectURL(preview);
     };
   }, [preview]);
+  if (data.daily)
+    return (
+      <DailyWorkspace
+        data={data}
+        basePath={basePath}
+        participant={participant}
+      />
+    );
   return (
     <section
       className="mx-auto max-w-3xl space-y-5"
@@ -57,8 +66,8 @@ export function ReportWorkspace({
         שבוע הפעילות: {formatDate(data.week)}–{formatDate(end)} (ראשון–שבת)
       </p>
       <p className="text-sm text-muted-foreground">
-        המאמן אוסף ומזין את הנתונים בשיחת יום ראשון, לאחר סיום שבוע הפעילות. אין
-        צורך בדיווח עצמאי של המשתתף.
+        המעקב השבועי הידני והשיחה נשמרים לצד הדיווחים היומיים של המשתתף והמאמן.
+        הסיכום הידני מוצג בנפרד ואינו מתווסף לפעילות היומית.
       </p>
       <form action={basePath} className="flex flex-wrap items-end gap-3">
         <label className="font-semibold">

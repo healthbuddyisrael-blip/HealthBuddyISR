@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { DailyOverviewTable } from "./daily-overview";
 import Form from "next/form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,6 +16,28 @@ export function PilotOverviewTable({
   today: string;
   page?: number;
 }) {
+  if (data.daily)
+    return (
+      <>
+        <DailyOverviewTable
+          data={data.daily}
+          admin={admin}
+          today={today}
+          page={page}
+        />
+        {data.week_end < today && (
+          <details className="mt-6 rounded-xl border p-4">
+            <summary>מעקב שבועי היסטורי של המאמן</summary>
+            <PilotOverviewTable
+              data={{ ...data, daily: undefined }}
+              admin={admin}
+              today={today}
+              page={page}
+            />
+          </details>
+        )}
+      </>
+    );
   const path = admin ? "/admin/pilot" : "/coach/pilot";
   const labels = [
     ["participants", "משתתפים בפיילוט"],
@@ -33,6 +56,11 @@ export function PilotOverviewTable({
       <p>
         {formatDate(data.week_start)}–{formatDate(data.week_end)} · ראשון–שבת
       </p>
+      {data.rolloutStartsOn && today >= data.rolloutStartsOn && (
+        <Link className="underline" href={`${path}?reportWeek=${today}`}>
+          פתיחת השבוע הנוכחי לדיווח יומי
+        </Link>
+      )}
       <p className="text-sm text-muted-foreground">
         הדיווח מתבצע ביום ראשון שלאחר שבוע הפעילות. איחור מתחיל לאחר סוף אותו
         יום ראשון, לפי שעון ירושלים.

@@ -1,6 +1,5 @@
 "use client";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { saveWeeklyCheckin } from "@/app/coaching/actions";
 import { Button } from "@/components/ui/button";
 import { RecentCallActivity } from "./recent-activity";
 import { CallFields } from "./call-fields";
@@ -59,6 +58,8 @@ export function CheckinDialog({
           setError("");
           startTransition(async () => {
             try {
+              const { saveWeeklyCheckin } =
+                await import("@/app/coaching/actions");
               const result = await saveWeeklyCheckin({
                 traineeId,
                 weekStart: fields.get("weekStart"),

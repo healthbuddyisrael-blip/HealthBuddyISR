@@ -57,6 +57,40 @@ export function validatePublicEnv(values: unknown) {
 export function validateServerEnv(values: unknown) {
   const parsed = parseEnv(serverEnvSchema, values);
   const platform = values as Record<string, unknown>;
+  if (platform.HEALTHBUDDY_ENVIRONMENT === "staging") {
+    const reference = platform.HEALTHBUDDY_STAGING_PROJECT_REF;
+    const database = new URL(parsed.NEXT_PUBLIC_SUPABASE_URL);
+    if (
+      typeof reference !== "string" ||
+      !/^[a-z]{20}$/.test(reference) ||
+      reference === "jvfevkatchjmajrioxod" ||
+      database.origin !== `https://${reference}.supabase.co` ||
+      database.pathname !== "/" ||
+      database.search ||
+      database.hash ||
+      new URL(parsed.NEXT_PUBLIC_APP_URL).hostname ===
+        "health-buddy-israel.vercel.app"
+    ) {
+      throw new Error(
+        "Development requires isolated services: staging must match its explicit non-production project reference and application origin.",
+      );
+    }
+  }
+  if (platform.VERCEL_ENV !== "production") {
+    const database = new URL(parsed.NEXT_PUBLIC_SUPABASE_URL);
+    const local = ["localhost", "127.0.0.1", "[::1]"].includes(
+      database.hostname,
+    );
+    if (
+      !local &&
+      (platform.HEALTHBUDDY_ENVIRONMENT !== "staging" ||
+        database.hostname === "jvfevkatchjmajrioxod.supabase.co")
+    ) {
+      throw new Error(
+        "Development requires a loopback Supabase endpoint; staging requires an explicitly separate project.",
+      );
+    }
+  }
   if (platform.VERCEL_ENV === "production") {
     for (const field of [
       "NEXT_PUBLIC_APP_URL",

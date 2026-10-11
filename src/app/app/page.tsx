@@ -2,9 +2,9 @@ import { DataLoadError } from "@/components/shared/data-load-error";
 import { TraineeDashboard } from "@/components/steps/trainee-dashboard";
 import { requireRole } from "@/lib/auth/session";
 import { businessDate, selectedWeek } from "@/lib/steps/model";
+import { dailyWeek } from "@/lib/pilot/daily";
 import { loadDashboard } from "@/lib/steps/server";
 import { pilotMembership, loadPilotDetail } from "@/lib/pilot/server";
-import { pilotWeek } from "@/lib/pilot/model";
 import { ReportWorkspace } from "@/components/pilot/report-workspace";
 import { historyPage } from "@/lib/coaching/model";
 import Link from "next/link";
@@ -31,7 +31,7 @@ export default async function TraineePage({
   ) {
     const pilot = await loadPilotDetail(
       profile.id,
-      pilotWeek(search.reportWeek, today),
+      dailyWeek(search.reportWeek, today),
       true,
       historyPage(search.reportPage),
     );

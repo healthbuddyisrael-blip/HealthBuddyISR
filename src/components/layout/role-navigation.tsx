@@ -18,7 +18,7 @@ export function RoleNavigation({
       : role === "coach"
         ? [
             ["/coach", "המתאמנים שלי"],
-            ["/coach/pilot", "דיווח שבועי"],
+            ["/coach/pilot", "דיווח יומי ושבועי"],
             ["/coach/invitations", "הזמנות"],
           ]
         : [["/app", "היום"]];

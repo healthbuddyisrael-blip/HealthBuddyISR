@@ -1,8 +1,19 @@
 "use server";
+import { reportingSchemaCompatible } from "@/lib/pilot/compatibility";
 import { randomUUID } from "node:crypto";
+import {
+  dailyDateAllowed,
+  dailyEvidenceBucket,
+  dailyInputSchema,
+  reviewInputSchema,
+} from "@/lib/pilot/daily";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { requireRole } from "@/lib/auth/session";
+import {
+  requireRole,
+  requireAuthenticatedUser,
+  getCurrentProfile,
+} from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { businessDate, weekBounds } from "@/lib/steps/model";
 import { dateSchema, weekStart } from "@/lib/steps/model";
@@ -107,10 +118,10 @@ export async function savePilotReport(form: FormData) {
     return {
       ok: false,
       message:
-        saved.error.code === "40001"
+        saved.error.code === "PT409"
           ? "הדיווח השתנה. יש לרענן לפני שמירת תיקון."
           : "לא הצלחנו לשמור. בדקו את הנתונים וההרשאה ונסו שוב.",
-      conflict: saved.error.code === "40001",
+      conflict: saved.error.code === "PT409",
     };
   }
   let cleanupFailed = false;
@@ -165,4 +176,134 @@ export async function setPilotEnrollment(form: FormData) {
   for (const route of ["/coach", "/admin", "/app"])
     revalidatePath(route, "layout");
   return { ok: true, message: "שיוך הפיילוט נשמר." };
+}
+
+export async function savePilotDailyReport(form: FormData) {
+  await requireAuthenticatedUser();
+  const actor = await getCurrentProfile();
+  if (!actor || !["trainee", "coach"].includes(actor.role))
+    return { ok: false, message: "אין הרשאה לדווח פעילות." };
+  let input: unknown;
+  try {
+    input = JSON.parse(String(form.get("report")));
+  } catch {
+    return { ok: false, message: "נתוני הדיווח אינם תקינים." };
+  }
+  const parsed = dailyInputSchema.safeParse(input);
+  if (!parsed.success)
+    return {
+      ok: false,
+      message: "יש להזין תאריך, צעדים ושתי תשובות פעילות מפורשות.",
+    };
+  const v = parsed.data,
+    c = await createClient();
+  if (actor.role === "trainee" && v.trainee_id !== actor.id)
+    return { ok: false, message: "אפשר לדווח רק על הפעילות שלך." };
+  if (actor.role === "coach") {
+    const owned = await c
+      .from("coach_trainees")
+      .select("trainee_id")
+      .eq("trainee_id", v.trainee_id)
+      .eq("coach_id", actor.id)
+      .maybeSingle();
+    if (owned.error || !owned.data)
+      return { ok: false, message: "אפשר לדווח רק למתאמן משויך." };
+  }
+  const [member, current, version] = await Promise.all([
+    c
+      .from("pilot_participants")
+      .select("starts_on,ends_on")
+      .eq("trainee_id", v.trainee_id)
+      .maybeSingle(),
+    c
+      .from("daily_steps")
+      .select("revision,screenshot_path")
+      .eq("trainee_id", v.trainee_id)
+      .eq("date", v.reporting_date)
+      .maybeSingle(),
+    c.rpc("reporting_capabilities"),
+  ]);
+  if (version.error || !reportingSchemaCompatible(version.data))
+    return { ok: false, message: "גרסת מסד הנתונים אינה תואמת לדיווח היומי." };
+  if (
+    member.error ||
+    !member.data ||
+    current.error ||
+    !dailyDateAllowed(
+      v.reporting_date,
+      businessDate(),
+      member.data.starts_on,
+      member.data.ends_on,
+    )
+  )
+    return { ok: false, message: "אפשר לדווח רק על יום שהגיע בתקופת ההרשמה." };
+  if ((current.data?.revision ?? null) !== v.revision)
+    return { ok: false, message: "הדיווח השתנה. יש לרענן לפני תיקון." };
+  let path = current.data?.screenshot_path ?? null;
+  const file = form.get("screenshot");
+  if (file instanceof File && file.size > 0) {
+    let extension: string;
+    let bytes: Uint8Array;
+    try {
+      if (file.size > screenshotLimit)
+        throw new Error("התמונה צריכה להיות עד 3MB.");
+      bytes = new Uint8Array(await file.arrayBuffer());
+      extension = imageExtension(bytes, file.type);
+    } catch (e) {
+      return { ok: false, message: (e as Error).message };
+    }
+    const uploaded =
+      v.trainee_id +
+      "/" +
+      v.reporting_date +
+      "/" +
+      randomUUID() +
+      "." +
+      extension;
+    const upload = await c.storage
+      .from(dailyEvidenceBucket)
+      .upload(uploaded, bytes, { contentType: file.type, upsert: false });
+    if (upload.error)
+      return { ok: false, message: "העלאת התמונה נכשלה. הנתונים נשארו בטופס." };
+    path = uploaded;
+  }
+  if (!path)
+    return { ok: false, message: "נדרש צילום ממערכת מעקב בריאות ליום הנבחר." };
+  const saved = await c.rpc("save_daily_report", {
+    p_trainee_id: v.trainee_id,
+    p_date: v.reporting_date,
+    p_steps: v.steps,
+    p_strength: v.strength_completed,
+    p_aerobic: v.aerobic_completed,
+    p_screenshot_path: path,
+    p_expected_revision: v.revision,
+  });
+  if (saved.error)
+    return {
+      ok: false,
+      message:
+        saved.error.code === "PT409"
+          ? "הדיווח השתנה. יש לרענן לפני תיקון."
+          : "השמירה נכשלה. בדקו את הנתונים ונסו שוב.",
+    };
+  for (const p of ["/app", "/admin", "/coach"]) revalidatePath(p, "layout");
+  return { ok: true, message: "הדיווח נשמר. התמונה ממתינה לבדיקה מחדש." };
+}
+export async function reviewDailyEvidence(input: unknown) {
+  await requireRole("admin");
+  const parsed = reviewInputSchema.safeParse(input);
+  if (!parsed.success)
+    return { ok: false, message: "בחרו החלטה והסבר לדחייה." };
+  const c = await createClient(),
+    v = parsed.data;
+  const result = await c.rpc("review_daily_evidence", {
+    p_report_id: v.report_id,
+    p_revision: v.revision,
+    p_status: v.status,
+    p_reason: v.reason,
+  });
+  if (result.error)
+    return { ok: false, message: "הדיווח השתנה או שכבר נבדק. יש לרענן." };
+  for (const p of ["/app", "/admin", "/coach"]) revalidatePath(p, "layout");
+  return { ok: true, message: "החלטת האימות נשמרה לגרסה הנבחרת." };
 }

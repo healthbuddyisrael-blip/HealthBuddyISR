@@ -9,6 +9,7 @@ import { createServer } from "node:http";
 import { createElement as h } from "react";
 import { renderWithRouter as render } from "./calendar-renderer.mts";
 import { weeklyCalendarDays } from "../src/lib/steps/model.ts";
+import { reportingDays } from "../src/lib/pilot/daily.ts";
 const { TodayStepCard } =
   await import("../src/components/steps/today-step-card.tsx");
 const { WeeklyStepCalendar } =
@@ -25,6 +26,10 @@ const { ReportWorkspace } =
   await import("../src/components/pilot/report-workspace.tsx");
 const { PilotOverviewTable } =
   await import("../src/components/pilot/overview.tsx");
+const { DailyWorkspace } =
+  await import("../src/components/pilot/daily-workspace.tsx");
+const { DailyOverviewTable } =
+  await import("../src/components/pilot/daily-overview.tsx");
 import type { PilotDetail, PilotOverview } from "../src/lib/pilot/model.ts";
 const base = process.env.TEST_BASE_URL ?? "http://127.0.0.1:3114";
 const artifact = resolve(".local-postgres/weekly-calendar-browser");
@@ -58,6 +63,132 @@ const day = {
   future: false,
 };
 const fixtures: Record<string, string> = {
+  "daily-audit": render(
+    h(DailyWorkspace, {
+      basePath: "/admin/pilot/fixture",
+      data: {
+        name,
+        traineeId: "c0000000-0000-4000-8000-000000000004",
+        week: "2026-10-18",
+        startsOn: "2026-10-04",
+        endsOn: null,
+        report: null,
+        reports: [],
+        figures: [],
+        total: 0,
+        page: 1,
+        screenshotUrl: null,
+        readOnly: true,
+        today: "2026-10-25",
+        daily: {
+          rollout: "2026-10-18",
+          week: "2026-10-18",
+          target: 8000,
+          previousAverage: 5000,
+          reports: reportingDays("2026-10-18").map((reporting_date) => ({
+            id: "c0000000-0000-4000-8000-000000000009",
+            trainee_id: "c0000000-0000-4000-8000-000000000004",
+            coach_id: "c0000000-0000-4000-8000-000000000002",
+            reporting_date,
+            steps: 2147483647,
+            strength_completed: false,
+            aerobic_completed: true,
+            screenshot_path: "local-render-only",
+            revision: 2,
+            created_at: "2026-10-25T10:00:00Z",
+            updated_at: "2026-10-25T10:00:00Z",
+          })),
+          audit: [1, 2].map((revision) => ({
+            report_id: "c0000000-0000-4000-8000-000000000009",
+            revision,
+            reporting_date: "2026-10-18",
+            submitted_by: "c0000000-0000-4000-8000-000000000004",
+            steps: 2147483647,
+            strength_completed: false,
+            aerobic_completed: true,
+            screenshot_path: "local-render-only",
+            recorded_at: "2026-10-25T10:00:00Z",
+          })),
+        },
+      },
+    }),
+  ),
+  "daily-form": render(
+    h(DailyWorkspace, {
+      basePath: "/coach/trainees/fixture",
+      data: {
+        name,
+        traineeId: "c0000000-0000-4000-8000-000000000004",
+        week: "2026-10-18",
+        startsOn: "2026-10-04",
+        endsOn: null,
+        report: null,
+        reports: [],
+        figures: [],
+        total: 0,
+        page: 1,
+        screenshotUrl: null,
+        readOnly: false,
+        today: "2026-10-25",
+        daily: {
+          rollout: "2026-10-18",
+          week: "2026-10-18",
+          reports: [],
+          audit: [],
+          target: 8000,
+          previousAverage: null,
+        },
+      },
+    }),
+  ),
+  "daily-admin": render(
+    h(DailyOverviewTable, {
+      admin: true,
+      today: "2026-10-25",
+      page: 1,
+      data: {
+        week_start: "2026-10-18",
+        total: 1,
+        coaches: [
+          {
+            coach_id: "c0000000-0000-4000-8000-000000000002",
+            coach_name: name,
+            participants: 2,
+            expected: 14,
+            completed: 12,
+            missing: 2,
+            late: 4,
+            evidence: 12,
+            calls: 2,
+            completion_rate: 85.714,
+          },
+        ],
+        participants: [
+          {
+            trainee_id: "c0000000-0000-4000-8000-000000000004",
+            trainee_name: name,
+            coach_id: "c0000000-0000-4000-8000-000000000002",
+            coach_name: name,
+            expected: 7,
+            completed: 5,
+            missing: 2,
+            late: 4,
+            evidence: 5,
+            completion_rate: 71.428,
+            average_daily_steps: 2147483647,
+            strength: true,
+            aerobic: false,
+            call_completed: true,
+            call_date: "2026-10-24",
+            next_week_goal: "הליכה בכל יום",
+            step_target: 8000,
+            target_days: 5,
+            step_change: null,
+          },
+        ],
+      },
+    }),
+  ),
   "pilot-form": render(
     h(ReportWorkspace, {
       basePath: "/coach/trainees/fixture",

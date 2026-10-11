@@ -13,9 +13,7 @@ export function reportingWeek(today = businessDate()) {
   return adjacentWeek(weekStart(today), -1)!;
 }
 export function pilotWeek(value: unknown, today = businessDate()) {
-  return typeof value === "string" &&
-    validDate(value) &&
-    weekBounds(value).end < today
+  return typeof value === "string" && validDate(value) && value <= today
     ? weekStart(value)
     : reportingWeek(today);
 }
@@ -112,7 +110,7 @@ export const figuresSchema = z.object({
   average_daily_steps: z.number().nullable(),
   strength_workouts: z.number().nullable(),
   aerobic_workouts: z.number().nullable(),
-  source: z.enum(["manual_coach", "historical_daily"]),
+  source: z.enum(["manual_coach", "historical_daily", "coach_daily"]),
   step_days: z.number(),
 });
 export type PilotFigures = z.infer<typeof figuresSchema>;
@@ -162,7 +160,10 @@ export const overviewSchema = z.object({
     }),
   ),
 });
-export type PilotOverview = z.infer<typeof overviewSchema>;
+export type PilotOverview = z.infer<typeof overviewSchema> & {
+  daily?: import("./daily").DailyOverview;
+  rolloutStartsOn?: string;
+};
 export type PilotDetail = {
   name: string;
   traineeId: string;
@@ -177,6 +178,8 @@ export type PilotDetail = {
   screenshotUrl: string | null;
   readOnly: boolean;
   today: string;
+  daily?: import("./daily").DailyDetail;
+  calls?: import("../coaching/model").CoachingHistoryData;
 };
 export function imageExtension(bytes: Uint8Array, mime: string) {
   if (bytes.length === 0 || bytes.length > screenshotLimit)

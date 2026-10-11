@@ -59,7 +59,7 @@ export default async function TraineeDetailsPage({
         basePath={`/coach/trainees/${traineeId}`}
       />
     ) : (
-      <DataLoadError message="לא הצלחנו לטעון את הדיווח השבועי." />
+      <DataLoadError message="לא הצלחנו לטעון את נתוני הדיווח." />
     );
   }
   const week = selectedWeek(search.week, today, search.month);

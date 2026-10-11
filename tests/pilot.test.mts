@@ -173,7 +173,7 @@ export const detail: PilotDetail = {
   readOnly: false,
   today: "2026-10-11",
 };
-test("mobile form has draft/submit, private image input, all five notes; participant view has no entry form", () => {
+test("mobile form has draft/submit, private image input, all five notes; historical manual participant view has no weekly entry form", () => {
   const coach = render(
     h(ReportWorkspace, { data: detail, basePath: "/coach/trainees/" + id }),
   );
@@ -193,7 +193,7 @@ test("mobile form has draft/submit, private image input, all five notes; partici
     participant,
     /type="file"|<textarea|name="average_daily_steps"/,
   );
-  assert.match(participant, /אין צורך בדיווח עצמאי/);
+  assert.match(participant, /הסיכום הידני מוצג בנפרד/);
   const beforeEnrollment = render(
     h(ReportWorkspace, {
       data: { ...detail, week: "2026-09-27", today: "2026-10-10" },

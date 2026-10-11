@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { validateServerEnv } from "../src/lib/env/schema.ts";
 
 const environment = {
-  NEXT_PUBLIC_SUPABASE_URL: "https://project.example.test",
+  NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:54321",
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test_placeholder",
   NEXT_PUBLIC_APP_URL: "https://app.example.test",
   SUPABASE_SERVICE_ROLE_KEY: "test-only-service-placeholder",

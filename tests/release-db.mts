@@ -66,9 +66,13 @@ for (const file of readdirSync("supabase/migrations")
   .sort()) {
   if (file === "20261004000300_israeli_calendar_weeks.sql")
     sqlFile("supabase/tests/legacy_coaching_fixture.sql");
+  if (file === "20261011000200_pilot_daily_reporting.sql")
+    sqlFile("supabase/tests/pilot_daily_migration_before.sql");
   sqlFile(`supabase/migrations/${file}`);
   if (file === "20261004000300_israeli_calendar_weeks.sql")
     sqlFile("supabase/tests/legacy_coaching_verify.sql");
+  if (file === "20261011000200_pilot_daily_reporting.sql")
+    sqlFile("supabase/tests/pilot_daily_migration_after.sql");
 }
 for (const suite of [
   "integrity",
@@ -80,6 +84,7 @@ for (const suite of [
   "activity",
   "workout_counts",
   "pilot_weekly",
+  "pilot_daily",
   "coaching_calls",
 ]) {
   sqlFile(`supabase/tests/${suite}.sql`);
@@ -136,5 +141,5 @@ const concurrency = spawnSync(
 assert.equal(concurrency.status, 0, concurrency.stderr || concurrency.stdout);
 console.log(concurrency.stdout);
 console.log(
-  "PASS fresh local migrations, ten SQL suites, three concurrency scenarios. Hosted Auth/PostgREST remain unverified.",
+  "PASS fresh local migrations, eleven SQL suites, three concurrency scenarios. Hosted Auth/PostgREST remain unverified.",
 );
