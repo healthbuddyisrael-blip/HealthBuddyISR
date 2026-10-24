@@ -281,7 +281,7 @@ const fixtures: Record<string, string> = {
         metrics: { ...metric, coach_count: 12 },
       }),
       h(CoachAnalyticsList, {
-        range: 7,
+        week: "2026-10-11",
         coaches: [
           {
             ...metric,

@@ -80,7 +80,7 @@ export async function PilotSummary() {
     >
       <h2 className="text-xl font-bold">פעילות הפיילוט — תוצאות סיום</h2>
       <p>
-        {s.participants} משתתפים · {s.baselines} נתוני פתיחה · {s.completed}{" "}
+        {s.participants} משתתפים · {s.baselines} נתוני בסיס · {s.completed}{" "}
         תוכניות הסתיימו
       </p>
       <dl className="grid gap-3 sm:grid-cols-2">

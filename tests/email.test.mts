@@ -92,7 +92,7 @@ test("coach delivery uses trusted recipient/from, Hebrew subject, HTML and text 
   const mail = boundary.mails.at(-1)!;
   assert.equal(mail.from, environment.EMAIL_FROM);
   assert.equal(mail.to, invitation.email);
-  assert.equal(mail.subject, "הוזמנת להצטרף ל-Health Buddy כמאמן");
+  assert.equal(mail.subject, "הוזמנת להצטרף ל-Health Buddy כסטודנט מלווה");
   assert.match(mail.html, /lang="he"/);
   assert.match(mail.html, /dir="rtl"/);
   assert.match(mail.text, /להשלמת ההרשמה/);

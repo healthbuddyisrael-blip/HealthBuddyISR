@@ -1,4 +1,8 @@
 "use server";
+import {
+  baselineRequired,
+  baselineRequiredMessage,
+} from "@/lib/activity/model";
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
@@ -16,7 +20,12 @@ export async function setTodayTarget(input: unknown): Promise<TargetResult> {
   });
   if (error) {
     console.error("coach target mutation failed", { code: error.code });
-    return { ok: false, message: "לא הצלחנו לעדכן את היעד. נסו שוב." };
+    return {
+      ok: false,
+      message: baselineRequired(error)
+        ? baselineRequiredMessage
+        : "לא הצלחנו לעדכן את היעד. נסו שוב.",
+    };
   }
   revalidatePath("/coach");
   revalidatePath(`/coach/trainees/${parsed.data.traineeId}`);

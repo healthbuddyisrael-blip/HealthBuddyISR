@@ -2,6 +2,13 @@
 
 Hebrew, RTL step tracking for coaches and trainees. Authentication, invitations/email, trainee and coach dashboards, today-only target management, and read-only V1 admin analytics are implemented. Admins can inspect system metrics, coaches, trainees, and historical calendars using 7/30-day windows. Hosted Auth/provider/email integration still requires real configuration and verification.
 
+## Weekly report workflow & UI modernization — local release candidate
+
+Weekly "תעודת זהות שבועית" page, bulk screenshot upload, structured weekly
+conversation with admin alerts, server-side finalization and a redesigned
+coach/admin/trainee UI. Migration `20261020000100` is **not** applied to production.
+See [the workflow, data model, tests and release/rollback plan](docs/WEEKLY_REPORT_WORKFLOW.md).
+
 ## Shared daily reporting — local release candidate
 
 Both trainees and assigned coaches can create and correct the same enrolled

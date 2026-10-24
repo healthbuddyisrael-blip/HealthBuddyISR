@@ -1,17 +1,20 @@
 import { z } from "zod";
 import { coachQuery } from "../coach/model.ts";
 import { dateSchema, stepsSchema } from "../steps/model.ts";
+import { weekParam } from "../weekly/model.ts";
 
-export type AnalyticsRange = 7 | 30;
-export function adminQuery(query: {
-  range?: unknown;
-  page?: unknown;
-  q?: unknown;
-}) {
-  return {
-    ...coachQuery(query),
-    range: (query.range === "30" ? 30 : 7) as AnalyticsRange,
-  };
+/**
+ * Every admin activity view uses one Sunday–Saturday week (Asia/Jerusalem
+ * business dates); the former 7/30-day ranges are gone (a stale range query is
+ * ignored).
+ * Default = the latest completed week; the current week is allowed and is
+ * reported as incomplete; future weeks fall back to the default.
+ */
+export function adminWeekQuery(
+  query: { week?: unknown; page?: unknown; q?: unknown },
+  today: string,
+) {
+  return { ...coachQuery(query), week: weekParam(query.week, today) };
 }
 export function percentText(value: number | null): string {
   return value === null ? "—" : `${Math.round(value)}%`;
@@ -42,23 +45,33 @@ export const adminTraineeSchema = metricsSchema.extend({
   today_target: z.number().int().positive().nullable(),
   last_reported_date: dateSchema.nullable(),
 });
-export const overviewSchema = z.object({
+export const weekOverviewSchema = z.object({
   today: dateSchema,
-  range_days: z.union([z.literal(7), z.literal(30)]),
+  week_start: dateSchema,
+  week_end: dateSchema,
+  window_end: dateSchema,
+  complete: z.boolean(),
   summary: metricsSchema.extend({ coach_count: count }),
   total: count,
   coaches: z.array(adminCoachSchema),
 });
-export const detailSchema = z.object({
+export type WeekOverview = z.infer<typeof weekOverviewSchema>;
+const weekFields = {
+  week_start: dateSchema,
+  week_end: dateSchema,
+  window_end: dateSchema,
+  complete: z.boolean(),
+};
+export const coachWeekDetailSchema = z.object({
   today: dateSchema,
-  range_days: z.union([z.literal(7), z.literal(30)]),
+  ...weekFields,
   coach: adminCoachSchema,
   total: count,
   trainees: z.array(adminTraineeSchema),
 });
-export const traineeAnalyticsSchema = metricsSchema.extend({
+export const traineeWeekAnalyticsSchema = metricsSchema.extend({
   trainee_id: z.uuid(),
   full_name: z.string(),
   today: dateSchema,
-  range_days: z.union([z.literal(7), z.literal(30)]),
+  ...weekFields,
 });

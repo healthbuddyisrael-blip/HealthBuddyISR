@@ -32,7 +32,9 @@ export function CallHistory({
           <p className="text-sm">
             {report.call_completed && report.call_date
               ? `שיחה הושלמה ב-${formatDate(report.call_date)}`
-              : "טיוטה — השיחה לא הושלמה"}
+              : report.conversation_status === "not_held"
+                ? `שיחה לא התקיימה — ${report.not_held_reason ?? ""}`
+                : "טיוטה — השיחה לא הושלמה"}
           </p>
           <p className="mt-2 whitespace-pre-wrap break-words text-sm">
             <strong>יעד לשבוע הבא: </strong>

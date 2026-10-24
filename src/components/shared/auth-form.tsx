@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useId, useState } from "react";
+import { useActionState, useId, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ErrorState, SuccessFeedback } from "@/components/shared/feedback";
@@ -20,6 +20,7 @@ export function AuthForm({
   fields = [],
   hidden = {},
   submitLabel,
+  icon,
   variant = "default",
 }: {
   action: (
@@ -29,6 +30,7 @@ export function AuthForm({
   fields?: AuthField[];
   hidden?: Record<string, string>;
   submitLabel: string;
+  icon?: ReactNode;
   variant?: "default" | "outline";
 }) {
   const [state, formAction, pending] = useActionState(action, {});
@@ -93,7 +95,14 @@ export function AuthForm({
         disabled={pending}
         className="w-full"
       >
-        {pending ? "רגע…" : submitLabel}
+        {pending ? (
+          "רגע…"
+        ) : (
+          <>
+            {icon}
+            {submitLabel}
+          </>
+        )}
       </Button>
     </form>
   );

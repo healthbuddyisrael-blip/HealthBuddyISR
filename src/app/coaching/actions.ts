@@ -1,4 +1,8 @@
 "use server";
+import {
+  baselineRequired,
+  baselineRequiredMessage,
+} from "@/lib/activity/model";
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
@@ -38,8 +42,9 @@ export async function saveWeeklyCheckin(input: unknown) {
     console.error("weekly checkin save failed", { code: error.code });
     return {
       ok: false,
-      message:
-        "לא הצלחנו לשמור את השיחה. יש לבדוק את התאריך ואת הרשאת המאמן ולנסות שוב.",
+      message: baselineRequired(error)
+        ? baselineRequiredMessage
+        : "לא הצלחנו לשמור את השיחה. יש לבדוק את התאריך ואת הרשאת הסטודנט המלווה ולנסות שוב.",
     };
   }
   revalidatePath("/coach", "layout");

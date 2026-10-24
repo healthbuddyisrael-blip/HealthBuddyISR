@@ -39,7 +39,8 @@ export function PilotEnrollment({
     >
       <h2 className="text-lg font-bold">ניהול משתתפי הפיילוט</h2>
       <p className="text-sm">
-        רק משתתפים ששויכו במפורש עוברים לדיווח מאמן. דיווחים היסטוריים נשמרים.
+        רק משתתפים ששויכו במפורש עוברים לדיווח סטודנט מלווה. דיווחים היסטוריים
+        נשמרים.
       </p>
       <label className="block font-semibold">
         משתתף

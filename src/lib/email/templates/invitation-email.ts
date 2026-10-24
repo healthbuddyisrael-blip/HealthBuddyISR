@@ -9,7 +9,7 @@ export type InvitationEmailProps = {
 };
 export function invitationSubject(role: InvitationEmailProps["role"]) {
   return role === "coach"
-    ? "הוזמנת להצטרף ל-Health Buddy כמאמן"
+    ? "הוזמנת להצטרף ל-Health Buddy כסטודנט מלווה"
     : "הוזמנת להצטרף ל-Health Buddy";
 }
 export function InvitationEmail({
@@ -62,8 +62,8 @@ export function InvitationEmail({
           "p",
           null,
           role === "coach"
-            ? "הוזמנת להצטרף ל-Health Buddy כמאמן."
-            : "המאמן שלך הזמין אותך להצטרף ל-Health Buddy למעקב אחר יעדי הצעדים שלך.",
+            ? "הוזמנת להצטרף ל-Health Buddy כסטודנט מלווה."
+            : "הסטודנט המלווה שלך הזמין אותך להצטרף ל-Health Buddy למעקב אחר יעדי הצעדים שלך.",
         ),
         role === "trainee"
           ? h(

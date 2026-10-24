@@ -46,13 +46,13 @@ export async function InvitationManagement({
         className="rounded-2xl border bg-card p-5 sm:p-6"
       >
         <h1 id="invite-heading" className="mb-5 text-2xl font-bold">
-          {role === "coach" ? "הזמנת מאמן" : "הזמנת מתאמן"}
+          {role === "coach" ? "הזמנת סטודנט מלווה" : "הזמנת מתאמן"}
         </h1>
         <InvitationForm role={role} />
       </section>
       <section aria-labelledby="invitations-heading" className="space-y-4">
         <h2 id="invitations-heading" className="text-xl font-bold">
-          {role === "coach" ? "הזמנות למאמנים" : "הזמנות למתאמנים"}
+          {role === "coach" ? "הזמנות לסטודנטים מלווים" : "הזמנות למתאמנים"}
         </h2>
         {error || !parsed.success ? (
           <ErrorState message="לא ניתן לטעון את ההזמנות. נסו לרענן את הדף." />

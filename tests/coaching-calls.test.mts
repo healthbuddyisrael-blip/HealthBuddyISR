@@ -214,7 +214,7 @@ test("admin list surfaces goal, step target, missing calls, unassigned and expli
   const markup = render(h(CoachingOversightTable, { trainees: [row] }));
   assert.match(markup, /6500 \+ strength/);
   assert.match(markup, /6,500/);
-  assert.match(markup, /אין מאמן משויך/);
+  assert.match(markup, /אין סטודנט מלווה משויך/);
   assert.match(markup, /באיחור/);
   assert.match(markup, /Review schedule/);
   assert.match(markup, /href="\/admin\/coaching\/a0000000/);

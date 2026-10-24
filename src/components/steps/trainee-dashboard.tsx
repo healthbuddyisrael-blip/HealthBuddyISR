@@ -7,7 +7,6 @@ import type { Day } from "@/lib/steps/model";
 import { TodayStepCard } from "./today-step-card";
 import { WeeklyStepCalendar } from "./weekly-step-calendar";
 import { StepEntryDialog } from "./step-entry-dialog";
-import { ActivityProgress } from "@/components/activity/activity-progress";
 import type { ActivityData } from "@/lib/activity/model";
 
 export function TraineeDashboard({
@@ -15,13 +14,13 @@ export function TraineeDashboard({
   today,
   week,
   days,
-  activity,
 }: {
   name: string;
   today: Day;
   week: string;
   days: Day[];
-  activity: ActivityData;
+  /** Still loaded with the dashboard; progress renders in WeeklyProgressSection. */
+  activity?: ActivityData;
 }) {
   const router = useRouter();
   const [selected, setSelected] = useState<{
@@ -41,7 +40,7 @@ export function TraineeDashboard({
         }}
       />
       <SuccessFeedback message={feedback} />
-      <ActivityProgress activity={activity} />
+      {/* Progress is shown by the shared weekly section ("ההתקדמות שלי"). */}
       <WeeklyStepCalendar
         week={week}
         today={today.date}

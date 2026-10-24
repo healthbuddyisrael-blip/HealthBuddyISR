@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { AuthPanel } from "@/components/shared/auth-panel";
 import { AuthForm } from "@/components/shared/auth-form";
+import { GoogleIcon } from "@/components/shared/google-icon";
 import { ErrorState } from "@/components/shared/feedback";
 import { getValidInvitation } from "@/lib/invitations/server";
 import { getCurrentUser } from "@/lib/auth/session";
@@ -43,7 +44,7 @@ export default async function InvitePage({
         </p>
         <p className="text-sm text-muted-foreground">
           {invitation.role === "coach"
-            ? "הזמנה להצטרפות כמאמן"
+            ? "הזמנה להצטרפות כסטודנט מלווה"
             : "הזמנה להצטרפות כמתאמן"}
           {invitation.initial_target_steps !== null && (
             <>
@@ -66,6 +67,7 @@ export default async function InvitePage({
               action={googleLogin}
               hidden={{ token }}
               submitLabel="המשך עם Google"
+              icon={<GoogleIcon />}
               variant="outline"
             />
             <form action={logout}>
@@ -78,6 +80,7 @@ export default async function InvitePage({
               action={googleLogin}
               hidden={{ token }}
               submitLabel="המשך עם Google"
+              icon={<GoogleIcon />}
             />
             <div className="flex items-center gap-3 text-sm text-muted-foreground">
               <hr className="flex-1" />

@@ -43,6 +43,7 @@ for (const file of readdirSync("supabase/migrations")
   sqlFile(database, "supabase/migrations/" + file);
 }
 sqlFile(database, "tests/isolated/fixture.sql");
+sqlFile(database, "tests/isolated/fixture-baselines.sql");
 const gateway = await startGateway(database, directory);
 let app;
 const ids = Array.from(

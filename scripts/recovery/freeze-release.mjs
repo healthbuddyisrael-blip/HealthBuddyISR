@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
-import {cpSync,existsSync,readFileSync,readdirSync,writeFileSync} from 'node:fs';
+import {cpSync,existsSync,readFileSync,writeFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {hash,backupRoot} from './archive.mjs';
 const baseline=resolve('.local-postgres/healthbuddyisr-deployment-repo');

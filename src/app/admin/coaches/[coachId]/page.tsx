@@ -4,13 +4,16 @@ import { AnalyticsMetrics } from "@/components/admin/analytics-metrics";
 import {
   AnalyticsPagination,
   AnalyticsSearch,
-  RangeControls,
-  analyticsHref,
+  weekHref,
 } from "@/components/admin/analytics-controls";
 import { TraineeAnalyticsList } from "@/components/admin/trainee-analytics-list";
+import { Badge } from "@/components/ui/badge";
+import { WeekNav } from "@/components/weekly/week-nav";
 import { requireRole } from "@/lib/auth/session";
-import { adminQuery } from "@/lib/admin/model";
+import { adminWeekQuery } from "@/lib/admin/model";
 import { loadAdminCoach } from "@/lib/admin/server";
+import { businessDate } from "@/lib/steps/model";
+import { formatWeekRange } from "@/lib/weekly/model";
 
 export default async function CoachDetailsPage({
   params,
@@ -18,27 +21,30 @@ export default async function CoachDetailsPage({
 }: {
   params: Promise<{ coachId: string }>;
   searchParams: Promise<{
-    range?: string | string[];
+    week?: string | string[];
     page?: string | string[];
     q?: string | string[];
   }>;
 }) {
   await requireRole("admin");
   const { coachId } = await params;
-  const query = adminQuery(await searchParams);
+  const today = businessDate();
+  const query = adminWeekQuery(await searchParams, today);
   const data = await loadAdminCoach(
     coachId,
-    query.range,
+    query.week,
     query.search,
     query.page,
   );
   if (!data)
-    return <DataLoadError message="לא הצלחנו לטעון את נתוני המאמן. נסו שוב." />;
+    return (
+      <DataLoadError message="לא הצלחנו לטעון את נתוני הסטודנט המלווה. נסו שוב." />
+    );
   const path = `/admin/coaches/${coachId}`;
   return (
     <div className="space-y-6">
       <Link
-        href={analyticsHref("/admin", query.range)}
+        href={weekHref("/admin", query.week)}
         className="inline-flex min-h-12 items-center underline focus-visible:outline-2 focus-visible:outline-ring"
       >
         חזרה לסקירת המערכת
@@ -49,21 +55,34 @@ export default async function CoachDetailsPage({
           {data.coach.email}
         </p>
       </header>
-      <RangeControls path={path} range={query.range} search={query.search} />
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 id="coach-week" className="text-lg font-semibold">
+            פעילות בשבוע
+          </h2>
+          <p className="num text-base font-medium">
+            {formatWeekRange(query.week)}{" "}
+            {!data.complete && (
+              <Badge tone="info">
+                שבוע נוכחי · עדיין לא הסתיים (נתונים עד היום)
+              </Badge>
+            )}
+          </p>
+        </div>
+        <WeekNav
+          week={query.week}
+          today={today}
+          href={(target) => weekHref(path, target, 1, query.search)}
+        />
+      </div>
       {data.coach.trainee_count === 0 ? (
         <p className="rounded-2xl border bg-card p-6">
-          למאמן הזה עדיין אין מתאמנים.
+          לסטודנט המלווה הזה עדיין אין מתאמנים.
         </p>
       ) : (
         <>
-          <section
-            aria-label={`נתוני המאמן ל-${query.range} ימים אחרונים`}
-            className="space-y-3"
-          >
-            <h2 className="text-lg font-semibold">
-              {query.range} ימים אחרונים
-            </h2>
-            <AnalyticsMetrics metrics={data.coach} />
+          <section aria-labelledby="coach-week" className="space-y-3">
+            <AnalyticsMetrics metrics={data.coach} weekly />
           </section>
           <section aria-labelledby="trainees-heading" className="space-y-4">
             <h2 id="trainees-heading" className="text-xl font-bold">
@@ -71,7 +90,7 @@ export default async function CoachDetailsPage({
             </h2>
             <AnalyticsSearch
               path={path}
-              range={query.range}
+              week={query.week}
               search={query.search}
               label="חיפוש מתאמן לפי שם או אימייל"
             />
@@ -82,12 +101,12 @@ export default async function CoachDetailsPage({
                 trainees={data.trainees}
                 coachId={coachId}
                 today={data.today}
-                range={query.range}
+                week={query.week}
               />
             )}
             <AnalyticsPagination
               path={path}
-              range={query.range}
+              week={query.week}
               search={query.search}
               page={query.page}
               total={data.total}

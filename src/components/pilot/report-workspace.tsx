@@ -1,5 +1,6 @@
 "use client";
 /* eslint-disable @next/next/no-img-element -- Private signed images and local blob previews must not be cached by the image optimizer. */
+import { compressScreenshot } from "@/lib/pilot/image";
 import Link from "next/link";
 import { DailyWorkspace } from "./daily-workspace";
 import { useEffect, useState, useTransition } from "react";
@@ -10,7 +11,6 @@ import { formatDate, formatSteps, weekBounds } from "@/lib/steps/model";
 import {
   reportOverdue,
   reportingWeek,
-  screenshotLimit,
   type PilotDetail,
 } from "@/lib/pilot/model";
 const notes = [
@@ -66,8 +66,8 @@ export function ReportWorkspace({
         שבוע הפעילות: {formatDate(data.week)}–{formatDate(end)} (ראשון–שבת)
       </p>
       <p className="text-sm text-muted-foreground">
-        המעקב השבועי הידני והשיחה נשמרים לצד הדיווחים היומיים של המשתתף והמאמן.
-        הסיכום הידני מוצג בנפרד ואינו מתווסף לפעילות היומית.
+        המעקב השבועי הידני והשיחה נשמרים לצד הדיווחים היומיים של המתאמן והסטודנט
+        המלווה. הסיכום הידני מוצג בנפרד ואינו מתווסף לפעילות היומית.
       </p>
       <form action={basePath} className="flex flex-wrap items-end gap-3">
         <label className="font-semibold">
@@ -102,8 +102,8 @@ export function ReportWorkspace({
       </p>
       {participant && (
         <p className="rounded-xl border p-4">
-          הנתונים מנוהלים על ידי המאמן. אפשר לצפות כאן בסיכומים שהוגשו ובנתוני
-          עבר.
+          הנתונים מנוהלים על ידי הסטודנט המלווה. אפשר לצפות כאן בסיכומים שהוגשו
+          ובנתוני עבר.
         </p>
       )}
       {!data.readOnly && eligible ? (
@@ -151,6 +151,9 @@ export function ReportWorkspace({
             setMessage("");
             startTransition(async () => {
               try {
+                const shot = form.get("screenshot");
+                if (shot instanceof File && shot.size > 0)
+                  form.set("screenshot", await compressScreenshot(shot));
                 const { savePilotReport } = await import("@/app/pilot/actions");
                 const result = await savePilotReport(form);
                 setFailed(!result.ok);
@@ -203,13 +206,12 @@ export function ReportWorkspace({
                   const selected = e.target.files?.[0] ?? null;
                   if (
                     selected &&
-                    (selected.size > screenshotLimit ||
-                      !["image/png", "image/jpeg", "image/webp"].includes(
-                        selected.type,
-                      ))
+                    !["image/png", "image/jpeg", "image/webp"].includes(
+                      selected.type,
+                    )
                   ) {
                     setFailed(true);
-                    setMessage("בחרו PNG, JPEG או WebP עד 3MB.");
+                    setMessage("בחרו תמונת PNG, JPEG או WebP.");
                     e.target.value = "";
                     setFile(null);
                     return;
@@ -421,7 +423,7 @@ export function ReportWorkspace({
                   <td className="p-2">{value(f.aerobic_workouts)}</td>
                   <td className="p-2">
                     {f.source === "manual_coach"
-                      ? "דיווח מאמן"
+                      ? "דיווח סטודנט מלווה"
                       : "נתוני יום היסטוריים"}
                     {f.source === "historical_daily"
                       ? ` (${f.step_days}/7 ימים)`

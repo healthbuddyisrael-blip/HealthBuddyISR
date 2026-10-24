@@ -4,27 +4,27 @@ import { notFound } from "next/navigation";
 import { requireRole } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import {
-  overviewSchema,
-  detailSchema,
-  traineeAnalyticsSchema,
-  type AnalyticsRange,
+  coachWeekDetailSchema,
+  traineeWeekAnalyticsSchema,
+  weekOverviewSchema,
 } from "./model";
 
-export async function loadAdminOverview(
-  range: AnalyticsRange,
+/** Program-activity KPIs for one calendar week (see get_admin_week_analytics). */
+export async function loadAdminWeekOverview(
+  week: string,
   search: string,
   page: number,
 ) {
   await requireRole("admin");
   const client = await createClient();
-  const { data, error } = await client.rpc("get_admin_coach_analytics", {
-    p_range_days: range,
+  const { data, error } = await client.rpc("get_admin_week_analytics", {
+    p_week_start: week,
     p_search: search,
     p_page: page,
   });
-  const parsed = overviewSchema.safeParse(data);
+  const parsed = weekOverviewSchema.safeParse(data);
   if (error || !parsed.success) {
-    console.error("admin overview read failed", {
+    console.error("admin week overview read failed", {
       code: error?.code ?? "invalid_result",
     });
     return null;
@@ -33,21 +33,21 @@ export async function loadAdminOverview(
 }
 export async function loadAdminCoach(
   coachId: string,
-  range: AnalyticsRange,
+  week: string,
   search: string,
   page: number,
 ) {
   await requireRole("admin");
   if (!z.uuid().safeParse(coachId).success) notFound();
   const client = await createClient();
-  const { data, error } = await client.rpc("get_admin_coach_detail", {
+  const { data, error } = await client.rpc("get_admin_coach_week_detail", {
     p_coach_id: coachId,
-    p_range_days: range,
-    p_search: search,
+    p_week_start: week,
     p_page: page,
+    p_search: search,
   });
   if (!error && data === null) notFound();
-  const parsed = detailSchema.safeParse(data);
+  const parsed = coachWeekDetailSchema.safeParse(data);
   if (error || !parsed.success) {
     console.error("admin coach read failed", {
       code: error?.code ?? "invalid_result",
@@ -59,7 +59,7 @@ export async function loadAdminCoach(
 export async function loadAdminTrainee(
   coachId: string,
   traineeId: string,
-  range: AnalyticsRange,
+  week: string,
 ) {
   await requireRole("admin");
   if (
@@ -68,13 +68,13 @@ export async function loadAdminTrainee(
   )
     notFound();
   const client = await createClient();
-  const { data, error } = await client.rpc("get_admin_trainee_analytics", {
+  const { data, error } = await client.rpc("get_admin_trainee_week_analytics", {
     p_coach_id: coachId,
     p_trainee_id: traineeId,
-    p_range_days: range,
+    p_week_start: week,
   });
   if (!error && data === null) notFound();
-  const parsed = traineeAnalyticsSchema.safeParse(data);
+  const parsed = traineeWeekAnalyticsSchema.safeParse(data);
   if (error || !parsed.success) {
     console.error("admin trainee read failed", {
       code: error?.code ?? "invalid_result",

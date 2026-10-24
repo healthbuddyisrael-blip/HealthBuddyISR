@@ -62,3 +62,11 @@ It is not a fresh managed GoTrue/Storage restoration or provider-wide disaster-r
 
 See [production readiness](PRODUCTION_READINESS.md) for application rollback and release commands.
 Database dumps do not contain screenshot bytes. [Supabase backup documentation](https://supabase.com/docs/guides/platform/backups).
+
+## Authorized backup completion ? October 12, 2026
+
+**GO pending explicit final migration/deployment approval.** The existing password could not be recovered; the separately authorized PostgreSQL password reset succeeded. Its replacement is encrypted outside the repository. Application configuration, production records, migrations and deployments were not changed.
+
+Encrypted production archive: `C:/Work/HealthBuddyBackups/production-database-1791783855149.hbb`; SHA-256 `66cfbb04feb2f61c4f58a53b0547eb669436f732c89f89fe87e600daf66fd37d`. Authenticated decryption, all entry checksums and PostgreSQL archive readability/required Auth, application, policies and migration entries PASS. All 45 protected table fingerprints were stable across export. Recovery window: 2026-10-12T05:41:45.235Z through 2026-10-12T05:44:07.470Z. Production Storage remains at zero objects; existing application login returned HTTP 200. No production-derived restoration was performed. Snapshot/PITR and Windows-profile key limitations remain as documented.
+
+Frozen release commit remains `b5f61b9984746507161464099090494b3512554f`. Ordered migrations: `20261011000200` then `20261011000300`, required capability 3. Existing staging and rollback evidence remains valid; no tests were repeated. The archive integrity evidence is `.local-postgres/release-recovery/production-backup-verification.json`.

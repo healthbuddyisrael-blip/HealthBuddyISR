@@ -4,6 +4,10 @@ import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import {
+  baselineRequired,
+  baselineRequiredMessage,
+} from "@/lib/activity/model";
+import {
   businessDate,
   saveStepsSchema,
   type SaveStepsResult,
@@ -47,7 +51,12 @@ export async function saveDailySteps(input: unknown): Promise<SaveStepsResult> {
   );
   if (error) {
     console.error("daily_steps save failed", { code: error.code });
-    return { ok: false, message: "לא הצלחנו לשמור את הצעדים. נסו שוב." };
+    return {
+      ok: false,
+      message: baselineRequired(error)
+        ? baselineRequiredMessage
+        : "לא הצלחנו לשמור את הצעדים. נסו שוב.",
+    };
   }
   revalidatePath("/app");
   revalidatePath("/coach", "layout");

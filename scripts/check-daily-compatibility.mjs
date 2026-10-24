@@ -19,9 +19,39 @@ for (const [file, hash] of Object.entries(baseline.hashes))
     hash,
     "Previously applied migration changed: " + file,
   );
-assert.equal(
-  readdirSync("supabase/migrations").filter((f) => f.endsWith(".sql")).length,
-  16,
+// Released October 12, 2026 (docs/PRODUCTION_RELEASE_GATE.md): must stay byte-identical.
+for (const [file, hash] of Object.entries({
+  "20261011000200_pilot_daily_reporting.sql":
+    "2b23aab97a7f4bb22901120fa93ae8bb690c481c53913e9ae71c7804e53c7bb2",
+  "20261011000300_reporting_conflict_http.sql":
+    "090af40b85836db37d9b7362d91739a7857fa2d778c867214e77cb05e9ce0ec7",
+}))
+  assert.equal(
+    createHash("sha256")
+      .update(readFileSync("supabase/migrations/" + file))
+      .digest("hex"),
+    hash,
+    "Released migration changed: " + file,
+  );
+// Pending, locally reviewed, NOT applied to production (docs/WEEKLY_REPORT_WORKFLOW.md,
+// docs/WEEKLY_PROGRESS.md — function-only admin weekly analytics).
+const pending = [
+  "20261020000100_weekly_report_workflow.sql",
+  "20261021000100_admin_weekly_analytics.sql",
+  "20261022000100_admin_weekly_detail.sql",
+  "20261022000200_trainee_baseline_prerequisite.sql",
+  "20261022000300_screenshot_size_limit.sql",
+];
+assert.deepEqual(
+  readdirSync("supabase/migrations")
+    .filter((f) => f.endsWith(".sql"))
+    .filter(
+      (f) =>
+        !(f in baseline.hashes) &&
+        !f.startsWith("20261011000200") &&
+        !f.startsWith("20261011000300"),
+    ),
+  pending,
   "Review additional migrations before release",
 );
 const migration = readFileSync(

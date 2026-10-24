@@ -18,7 +18,7 @@ export function InvitationForm({ role }: { role: "coach" | "trainee" }) {
     <form action={action} aria-busy={pending} className="space-y-5">
       <label className="block space-y-2">
         <span className="font-semibold">
-          {role === "coach" ? "אימייל המאמן" : "אימייל המתאמן"}
+          {role === "coach" ? "אימייל הסטודנט המלווה" : "אימייל המתאמן"}
         </span>
         <Input
           name="email"

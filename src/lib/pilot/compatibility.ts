@@ -1,5 +1,6 @@
 import { dateSchema } from "../steps/model.ts";
 export const requiredReportingVersion = 3;
+export const requiredWeeklyWorkflow = 1;
 export function reportingSchemaCompatible(
   value: unknown,
 ): value is { version: number; manual_week_cutover: string } {
@@ -8,5 +9,13 @@ export function reportingSchemaCompatible(
   return (
     v.version === requiredReportingVersion &&
     dateSchema.safeParse(v.manual_week_cutover).success
+  );
+}
+/** Weekly workflow RPCs (migration 20261020000100) are an additive flag. */
+export function weeklyWorkflowCompatible(value: unknown) {
+  return (
+    reportingSchemaCompatible(value) &&
+    (value as Record<string, unknown>).weekly_workflow ===
+      requiredWeeklyWorkflow
   );
 }

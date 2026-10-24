@@ -10,13 +10,19 @@ insert into public.step_targets(trainee_id,created_by,effective_from,target_step
 set constraints all immediate;
 insert into public.daily_steps(trainee_id,date,steps) values('e0000000-0000-4000-8000-000000000004','2026-10-04',1234);
 insert into public.pilot_participants(trainee_id,starts_on,created_by) select trainee_id,'2026-10-04','e0000000-0000-4000-8000-000000000001' from public.coach_trainees where trainee_id::text like 'e0000000%';
+-- Fixture baselines (20261022000200 requires one before any programme write).
+reset role;
+insert into public.activity_baselines(trainee_id,baseline_average_daily_steps,baseline_strength_sessions_per_week,baseline_cardio_sessions_per_week,baseline_period_start,baseline_period_end,program_start,program_end,steps_source)
+select id,3000,1,0,public.business_date()-7,public.business_date()-1,public.business_date(),public.business_date()+13,'manual' from public.profiles where role='trainee' and id::text like 'e0000000-0000-4000-8000%' on conflict do nothing;
 set local role authenticated;
 select set_config('request.jwt.claim.sub','e0000000-0000-4000-8000-000000000004',true);
 select pg_temp.assert_true((public.reporting_capabilities()->>'version')::int=3,'compatible schema');
 select pg_temp.expect_error($q$select public.save_daily_report('e0000000-0000-4000-8000-000000000004','2026-10-03',0,false,false,'invalid',null)$q$,'23514');
 select pg_temp.expect_error($q$select public.save_daily_report('e0000000-0000-4000-8000-000000000004','2026-10-26',0,false,false,'invalid',null)$q$,'23514');
 select pg_temp.expect_error($q$select public.save_daily_report('e0000000-0000-4000-8000-000000000004','2026-10-05',0,null,false,'invalid',null)$q$,'23514');
-select pg_temp.expect_error($q$select public.save_daily_report('e0000000-0000-4000-8000-000000000004','2026-10-05',0,false,false,null,null)$q$,'23514');
+-- Since 20261020000100 a daily draft may omit evidence (see weekly_workflow.sql);
+-- a missing step value is still rejected.
+select pg_temp.expect_error($q$select public.save_daily_report('e0000000-0000-4000-8000-000000000004','2026-10-05',null,false,false,null,null)$q$,'23514');
 insert into storage.objects(bucket_id,name) values('trainee-daily-evidence','e0000000-0000-4000-8000-000000000004/2026-10-04/f0000000-0000-4000-8000-000000000001.png');
 select public.save_daily_report('e0000000-0000-4000-8000-000000000004','2026-10-04',0,false,false,'e0000000-0000-4000-8000-000000000004/2026-10-04/f0000000-0000-4000-8000-000000000001.png',0);
 select pg_temp.assert_true((select count(*)=1 and min(steps)=0 and min(revision)=1 from public.daily_steps),'backfill replaces same logical legacy row; zero valid');

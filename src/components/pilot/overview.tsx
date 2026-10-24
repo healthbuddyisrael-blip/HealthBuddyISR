@@ -10,12 +10,15 @@ export function PilotOverviewTable({
   admin,
   today,
   page = 1,
+  embedded = false,
 }: {
   data: PilotOverview;
   admin: boolean;
   today: string;
   page?: number;
+  embedded?: boolean;
 }) {
+  const Heading = embedded ? "h2" : "h1";
   if (data.daily)
     return (
       <>
@@ -24,15 +27,17 @@ export function PilotOverviewTable({
           admin={admin}
           today={today}
           page={page}
+          embedded={embedded}
         />
         {data.week_end < today && (
           <details className="mt-6 rounded-xl border p-4">
-            <summary>מעקב שבועי היסטורי של המאמן</summary>
+            <summary>מעקב שבועי היסטורי של הסטודנט המלווה</summary>
             <PilotOverviewTable
               data={{ ...data, daily: undefined }}
               admin={admin}
               today={today}
               page={page}
+              embedded
             />
           </details>
         )}
@@ -50,9 +55,9 @@ export function PilotOverviewTable({
   const num = (v: number | null) => (v === null ? "—" : formatSteps(v));
   return (
     <section className="space-y-5">
-      <h1 className="text-2xl font-bold">
+      <Heading className="text-xl font-bold">
         {admin ? "מעקב פיילוט שבועי" : "הדיווחים השבועיים שלי"}
-      </h1>
+      </Heading>
       <p>
         {formatDate(data.week_start)}–{formatDate(data.week_end)} · ראשון–שבת
       </p>
@@ -117,7 +122,7 @@ export function PilotOverviewTable({
             className="space-y-2 rounded-2xl border bg-card p-5"
           >
             <h2 className="text-lg font-bold">{p.trainee_name}</h2>
-            <p>מאמן: {p.coach_name ?? "לא משויך"}</p>
+            <p>סטודנט מלווה: {p.coach_name ?? "לא משויך"}</p>
             <p>
               {p.status === "submitted"
                 ? "הוגש"
@@ -140,7 +145,7 @@ export function PilotOverviewTable({
               {p.source === "historical_daily"
                 ? "נתוני יום היסטוריים; אין דיווח שבועי שהוגש"
                 : p.source
-                  ? "דיווח מאמן שהוגש"
+                  ? "דיווח סטודנט מלווה שהוגש"
                   : ""}
             </p>
             <p className="whitespace-pre-wrap break-words">
@@ -187,7 +192,7 @@ export function PilotOverviewTable({
       )}
       {admin && (
         <section className="rounded-2xl border bg-card p-5">
-          <h2 className="mb-3 text-lg font-bold">מעקב מאמנים</h2>
+          <h2 className="mb-3 text-lg font-bold">מעקב סטודנטים מלווים</h2>
           {data.coaches.map((c) => (
             <p key={c.coach_id}>
               {c.coach_name}: {c.submitted}/{c.participants} דיווחים שהוגשו ·{" "}

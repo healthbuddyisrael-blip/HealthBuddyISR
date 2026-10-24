@@ -7,7 +7,8 @@ import { mkdirSync, writeFileSync, readFileSync } from "node:fs";
 import { resolve, join } from "node:path";
 import { asUser, literal, sql, assertLocalDatabase } from "./database.mjs";
 
-export async function startGateway(database, directory) {
+// `logins` (preview only): extra {email: realEmail} shortcuts and `password`.
+export async function startGateway(database, directory, logins = null) {
   assertLocalDatabase(database);
   const secret = randomBytes(32),
     files = resolve(directory, "objects");
@@ -83,11 +84,25 @@ export async function startGateway(database, directory) {
     "weekly_activity",
     "weekly_coaching_checkins",
     "activity_baselines",
+    "weekly_report_finalizations",
+    "weekly_report_finalization_events",
   ]);
   const functions = new Set([
     "reporting_capabilities",
+    "set_daily_evidence",
+    "save_weekly_conversation",
+    "finalize_weekly_report",
+    "get_weekly_report_statuses",
+    "get_weekly_alerts",
+    "get_weekly_coaching_overview",
+    "get_pilot_activity_summary",
     "get_trainee_daily_overview",
     "get_pilot_week_overview",
+    "get_admin_week_analytics",
+    "get_admin_coach_week_detail",
+    "get_admin_trainee_week_analytics",
+    "create_activity_baseline",
+    "set_today_step_target",
     "save_daily_report",
     "review_daily_evidence",
     "get_weekly_call_history",
@@ -181,7 +196,11 @@ export async function startGateway(database, directory) {
                   (u) => b.refresh_token === u.id + "." + signature(u.id),
                 )
               : users.find(
-                  (u) => u.email === b.email && b.password === password,
+                  (u) =>
+                    (u.email === b.email && b.password === password) ||
+                    (logins &&
+                      logins.aliases[b.email] === u.email &&
+                      b.password === logins.password),
                 );
         reply(
           found ? 200 : 400,
@@ -212,9 +231,19 @@ export async function startGateway(database, directory) {
               identifier(key) +
               "=>" +
               literal(
-                value !== null && typeof value === "object"
-                  ? JSON.stringify(value)
-                  : value,
+                Array.isArray(value)
+                  ? // PostgREST maps JSON arrays to PostgreSQL array arguments.
+                    "{" +
+                      value
+                        .map(
+                          (v) =>
+                            '"' + String(v).replace(/["\\]/g, "\\$&") + '"',
+                        )
+                        .join(",") +
+                      "}"
+                  : value !== null && typeof value === "object"
+                    ? JSON.stringify(value)
+                    : value,
               ),
           )
           .join(",");
@@ -351,7 +380,14 @@ export async function startGateway(database, directory) {
           object = parts.join("/"),
           file = objectPath(bucket, object);
         if (
-          raw.length > 3145728 ||
+          // Mirrors hosted Storage: the bucket's own file_size_limit applies.
+          raw.length >
+            Number(
+              sql(
+                database,
+                `select file_size_limit from storage.buckets where id=${literal(bucket)}`,
+              ),
+            ) ||
           !["image/png", "image/jpeg", "image/webp"].includes(
             req.headers["content-type"],
           )
@@ -375,7 +411,13 @@ export async function startGateway(database, directory) {
       const message = match?.[2] ?? error.message;
       reply(
         (error.status >= 400 ? error.status : undefined) ??
-          (code === "42501" ? 403 : code === "PT409" ? 409 : 400),
+          (code === "42501"
+            ? 403
+            : code === "PT409"
+              ? 409
+              : code === "PT428"
+                ? 428
+                : 400),
         { code, message },
       );
     }

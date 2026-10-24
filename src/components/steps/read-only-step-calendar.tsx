@@ -9,13 +9,11 @@ export function ReadOnlyStepCalendar({
   today,
   week,
   basePath,
-  range,
 }: {
   days: Day[];
   today: string;
   week: string;
   basePath: string;
-  range: 7 | 30;
 }) {
   const [selected, setSelected] = useState<Day | null>(null);
   return (
@@ -25,7 +23,6 @@ export function ReadOnlyStepCalendar({
         today={today}
         week={week}
         basePath={basePath}
-        range={range}
         pending={false}
         onEdit={(day) => {
           if (!day.future) setSelected(day);

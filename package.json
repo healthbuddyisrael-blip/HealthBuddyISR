@@ -14,7 +14,8 @@
     "typecheck": "next typegen && tsc --noEmit",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "node --test tests/auth.test.mts tests/invitations.test.mts tests/email.test.mts tests/steps.test.mts tests/coach.test.mts tests/coach-ui.test.mts tests/admin.test.mts tests/admin-ui.test.mts tests/ux.test.mts tests/release.test.mts tests/activity.test.mts tests/coaching-calls.test.mts tests/weekly-calendar.test.mts tests/pilot.test.mts tests/pilot-daily.test.mts",
+    "test": "node --test tests/auth.test.mts tests/invitations.test.mts tests/email.test.mts tests/steps.test.mts tests/coach.test.mts tests/coach-ui.test.mts tests/admin.test.mts tests/admin-ui.test.mts tests/ux.test.mts tests/release.test.mts tests/activity.test.mts tests/coaching-calls.test.mts tests/weekly-calendar.test.mts tests/pilot.test.mts tests/pilot-daily.test.mts tests/weekly.test.mts tests/progress.test.mts tests/baseline.test.mts tests/image.test.mts",
+    "test:progress": "node --test tests/progress.test.mts tests/baseline.test.mts tests/image.test.mts",
     "test:email": "node --test tests/email.test.mts",
     "test:steps": "node --test tests/steps.test.mts",
     "test:coach": "node --test tests/coach.test.mts tests/coach-ui.test.mts",
@@ -31,7 +32,10 @@
     "test:activity": "node --test tests/activity.test.mts",
     "test:coaching": "node --test tests/coaching-calls.test.mts",
     "test:daily:isolated": "node tests/isolated/run.mjs",
-    "test:daily:compatibility": "node scripts/check-daily-compatibility.mjs"
+    "test:daily:compatibility": "node scripts/check-daily-compatibility.mjs",
+    "test:weekly:isolated": "node tests/isolated/weekly.mjs",
+    "test:progress:isolated": "node tests/isolated/progress.mjs",
+    "preview:weekly": "node tests/isolated/weekly.mjs --preview"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.9.1",

@@ -1,5 +1,7 @@
+"use client";
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
+import { usePathname } from "next/navigation";
+import { cn } from "@/lib/utils";
 
 // The shell supplies the role from the verified server-side profile.
 export function RoleNavigation({
@@ -7,27 +9,47 @@ export function RoleNavigation({
 }: {
   role: "admin" | "coach" | "trainee";
 }) {
+  const pathname = usePathname() ?? "";
   const links: [string, string][] =
     role === "admin"
       ? [
           ["/admin", "סקירה"],
-          ["/admin/pilot", "דיווחי פיילוט"],
+          ["/admin/pilot", "דיווחים שבועיים"],
           ["/admin/coaching", "שיחות שבועיות"],
-          ["/admin/invitations", "הזמנות מאמנים"],
+          ["/admin/invitations", "הזמנות סטודנטים מלווים"],
         ]
       : role === "coach"
         ? [
             ["/coach", "המתאמנים שלי"],
-            ["/coach/pilot", "דיווח יומי ושבועי"],
             ["/coach/invitations", "הזמנות"],
           ]
-        : [["/app", "היום"]];
+        : [
+            ["/app", "הדיווח שלי"],
+            ["/app/progress", "ההתקדמות שלי"],
+          ];
+  const active = (href: string) =>
+    pathname === href ||
+    (pathname.startsWith(href + "/") &&
+      !links.some(
+        ([other]) =>
+          other !== href &&
+          other.startsWith(href) &&
+          pathname.startsWith(other),
+      ));
   return (
     <nav aria-label="ניווט ראשי" className="flex flex-wrap items-center gap-1">
       {links.map(([href, label]) => (
-        <Button key={href} asChild variant="ghost" size="sm">
-          <Link href={href}>{label}</Link>
-        </Button>
+        <Link
+          key={href}
+          href={href}
+          aria-current={active(href) ? "page" : undefined}
+          className={cn(
+            "inline-flex min-h-9 items-center rounded-lg px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
+            active(href) && "bg-accent text-info hover:bg-accent",
+          )}
+        >
+          {label}
+        </Link>
       ))}
     </nav>
   );

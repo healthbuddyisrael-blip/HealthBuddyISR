@@ -1,6 +1,6 @@
 # Health Buddy — final pilot release gate
 
-October 11, 2026, refreshed production inspection at 18:46 UTC. **NO-GO pending one essential: an encrypted production database backup.** The PostgreSQL password was not found in inspected authorized configuration. No password reset, production migration, deployment, record write, export to staging or paid infrastructure occurred.
+October 11, 2026, refreshed production inspection at 18:46 UTC. **GO pending explicit production migration/deployment approval; encrypted production backup verified October 12.** The October 11 pre-reset review is preserved below as historical context. On October 12 only the separately authorized PostgreSQL credential reset and read-only backup were completed; no application change, migration, deployment, record write, export to staging or paid infrastructure occurred.
 
 ## Release candidate and evidence
 
@@ -26,7 +26,7 @@ Git line-ending normalization of migrations was caught during final verification
 | Migration preservation / capability 3 | PASS, previously executed | Atomic bundle on populated reconstructed managed baseline; guard rejects wrong baseline; original values retained; live function review passed |
 | Application rollback on migrated schema | PASS, previously executed | Old weekly app reads/saves on schema 16; new weekly draft survives return to daily app; reports, revisions, reviews and evidence retained |
 | Empty production Storage | PASS | Fresh production catalog: 0 objects, 0 weekly screenshot references; private weekly bucket unchanged |
-| Encrypted production database backup | BLOCKED | No inspected PostgreSQL password; provider backups empty; PITR false; backup operator exits before connection/export |
+| Encrypted production database backup | PASS | Authorized credential reset followed by encrypted native export, stable 45-table fingerprints, authenticated reopening/checksums and readable PostgreSQL archive; October 12 completion below |
 | Production origin/configuration routing | PASS for inspected fields | Production Vercel/Supabase origins correct; staging flags/compiler override absent; required server variable names present |
 | Final production execution approval | REQUIRED after backup | Preparation only is authorized |
 
@@ -177,6 +177,28 @@ explicitly labelled; immutable reviews require a new revision to reconsider evid
 can leave private orphan files. These are not additional mandatory release gates for this two-participant
 pilot. Future screenshot bytes must be backed up independently of database metadata.
 
-**Decision: NO-GO solely because no production backup has been captured.** After password resolution
-and a verified encrypted export, the candidate is eligible for final approval; do not execute production
-migrations/deployment without it.
+**Decision: GO pending final approval.** The encrypted production backup is now verified. Do not execute production migrations/deployment without explicit final authorization.
+
+## Post-commit release seal
+
+Final release commit: `b5f61b9984746507161464099090494b3512554f`. Clean local checkout and all 141 tested application files verified; both pending and all 14 original migration blobs preserve their reviewed bytes. This post-commit handoff annotation changes documentation only, not the frozen application.
+
+Offline Git bundle: `C:/Work/HealthBuddyBackups/healthbuddy-release-b5f61b9984746507161464099090494b3512554f.bundle`; SHA-256 `58b5d261d32f5b75994af2d2f4e3b3318f9a5704e0b69f8f1a62715b2b527dbb`. Dependency lockfile and migration checksums are recorded above and in the protected operator release manifest. No production operation executed.
+
+## Authorized backup completion ? October 12, 2026
+
+**GO pending explicit final migration/deployment approval.** The existing password could not be recovered; the separately authorized PostgreSQL password reset succeeded. Its replacement is encrypted outside the repository. Application configuration, production records, migrations and deployments were not changed.
+
+Encrypted production archive: `C:/Work/HealthBuddyBackups/production-database-1791783855149.hbb`; SHA-256 `66cfbb04feb2f61c4f58a53b0547eb669436f732c89f89fe87e600daf66fd37d`. Authenticated decryption, all entry checksums and PostgreSQL archive readability/required Auth, application, policies and migration entries PASS. All 45 protected table fingerprints were stable across export. Recovery window: 2026-10-12T05:41:45.235Z through 2026-10-12T05:44:07.470Z. Production Storage remains at zero objects; existing application login returned HTTP 200. No production-derived restoration was performed. Snapshot/PITR and Windows-profile key limitations remain as documented.
+
+Frozen release commit remains `b5f61b9984746507161464099090494b3512554f`. Ordered migrations: `20261011000200` then `20261011000300`, required capability 3. Existing staging and rollback evidence remains valid; no tests were repeated. The archive integrity evidence is `.local-postgres/release-recovery/production-backup-verification.json`.
+
+## Production release completed ? October 12, 2026
+
+**DEPLOYED / VERIFIED.** Explicit release approval received. Accessible encrypted production backup authenticated before execution. Migrations `20261011000200` then `20261011000300` committed in the reviewed atomic transaction; capability 3, RLS and private daily evidence confirmed. Original-column fingerprints across all nine application tables match before migration and after smoke.
+
+Production commit: `b5f61b9984746507161464099090494b3512554f`; Vercel deployment `dpl_ECHV2tPH4ypRjyZQaMPon5ZmpQWy`, READY, with the same recorded Git SHA. Live application: https://health-buddy-israel.vercel.app.
+
+Focused production smoke: 11 PASS groups. Existing-user Supabase Auth sessions, trainee daily form/backfill/evidence inputs, assigned coach and admin pages, wrong-role routes, actual user-session RLS, cross-user/coach-review denials, rejection of submissions without evidence, anonymous/private-evidence checks and final data preservation. Test sessions signed out locally; no email, account creation, report save or evidence upload. Auth session/token metadata changes are normal smoke-login effects; pilot business records remain unchanged. Password/OAuth-specific login and successful production report writes were not exercised; successful writes/uploads remain covered by managed staging.
+
+No critical failure or rollback. Prepared application-only rollback target remains `dpl_FRgSMjxcVDYhgRFGU2KjfQtWoKUr`; retain migrated schema/history/evidence. Sanitized evidence: `.local-postgres/release-recovery/production-release.json` and `production-smoke.json`. Earlier pending-approval sections are historical.

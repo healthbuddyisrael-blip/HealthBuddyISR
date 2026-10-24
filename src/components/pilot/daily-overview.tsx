@@ -15,19 +15,24 @@ export function DailyOverviewTable({
   admin,
   today,
   page,
+  embedded = false,
 }: {
   data: DailyOverview;
   admin: boolean;
   today: string;
   page: number;
+  embedded?: boolean;
 }) {
+  const Heading = embedded ? "h2" : "h1";
   const path = admin ? "/admin/pilot" : "/coach/pilot";
   const coachQuery = data.coachFilter ? `&coach=${data.coachFilter}` : "";
   const percentage = (n: number | null) =>
     n === null ? "לא נדרש" : `${Math.round(n)}%`;
   return (
     <section className="space-y-5">
-      <h1 className="text-2xl font-bold">מעקב דיווחים יומיים ושיחות</h1>
+      <Heading className="text-xl font-bold">
+        מעקב דיווחים יומיים ושיחות
+      </Heading>
       <p>
         שבוע {formatDate(data.week_start)}–
         {formatDate(weekBounds(data.week_start).end)} · ראשון–שבת
@@ -61,8 +66,8 @@ export function DailyOverviewTable({
           שבוע קודם
         </Link>
       </form>
-      <section className="space-y-4" aria-label="מעקב מאמנים">
-        <h2 className="text-xl font-bold">אחריות מאמנים</h2>
+      <section className="space-y-4" aria-label="מעקב סטודנטים מלווים">
+        <h2 className="text-xl font-bold">אחריות סטודנטים מלווים</h2>
         {data.coaches.map((c) => (
           <article
             key={c.coach_id}
@@ -143,10 +148,10 @@ export function DailyOverviewTable({
                 : "אין"}
             </p>
             <p>
-              אחריות לדיווח: {p.traineeReports ?? 0} הגשות משתתף ·{" "}
-              {p.coachReports ?? 0} הגשות מאמן · {p.unknownActor ?? 0} יוצר לא
-              ידוע · תיקוני משתתף: {p.traineeEdits ?? 0} · תיקוני מאמן:{" "}
-              {p.coachEdits ?? 0}
+              אחריות לדיווח: {p.traineeReports ?? 0} הגשות מתאמן ·{" "}
+              {p.coachReports ?? 0} הגשות סטודנט מלווה · {p.unknownActor ?? 0}{" "}
+              יוצר לא ידוע · תיקוני מתאמן: {p.traineeEdits ?? 0} · תיקוני סטודנט
+              מלווה: {p.coachEdits ?? 0}
             </p>
             <p>
               ראיות ממתינות: {p.pending ?? 0} · אומתו: {p.verified ?? 0} · נדחו:{" "}
@@ -187,7 +192,7 @@ export function DailyOverviewTable({
           className="underline"
           href={`${path}?reportWeek=${data.week_start}`}
         >
-          כל המאמנים
+          כל הסטודנטים המלווים
         </Link>
       )}
       <nav className="flex gap-4">

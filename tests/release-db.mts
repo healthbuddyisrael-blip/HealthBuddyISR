@@ -68,11 +68,15 @@ for (const file of readdirSync("supabase/migrations")
     sqlFile("supabase/tests/legacy_coaching_fixture.sql");
   if (file === "20261011000200_pilot_daily_reporting.sql")
     sqlFile("supabase/tests/pilot_daily_migration_before.sql");
+  if (file === "20261020000100_weekly_report_workflow.sql")
+    sqlFile("supabase/tests/weekly_workflow_migration_before.sql");
   sqlFile(`supabase/migrations/${file}`);
   if (file === "20261004000300_israeli_calendar_weeks.sql")
     sqlFile("supabase/tests/legacy_coaching_verify.sql");
   if (file === "20261011000200_pilot_daily_reporting.sql")
     sqlFile("supabase/tests/pilot_daily_migration_after.sql");
+  if (file === "20261020000100_weekly_report_workflow.sql")
+    sqlFile("supabase/tests/weekly_workflow_migration_after.sql");
 }
 for (const suite of [
   "integrity",
@@ -86,6 +90,9 @@ for (const suite of [
   "pilot_weekly",
   "pilot_daily",
   "coaching_calls",
+  "weekly_workflow",
+  "progress",
+  "baseline_prerequisite",
 ]) {
   sqlFile(`supabase/tests/${suite}.sql`);
 }
@@ -140,6 +147,39 @@ const concurrency = spawnSync(
 );
 assert.equal(concurrency.status, 0, concurrency.stderr || concurrency.stdout);
 console.log(concurrency.stdout);
+// Separate fresh database: rehearse the data-preserving rollback script.
+const rollbackDatabase = `healthbuddy_auth_release_${randomBytes(8).toString("hex")}`;
+run(createdb, [...connection, rollbackDatabase]);
+const rollbackArgs = args.map((a) => (a === database ? rollbackDatabase : a));
+const rollbackFile = (file: string) => {
+  run(psql, [...rollbackArgs, "-f", file]);
+  console.log(`PASS ${file}`);
+};
+rollbackFile("supabase/tests/postgres_harness.sql");
+for (const file of readdirSync("supabase/migrations")
+  .filter((f) => f.endsWith(".sql"))
+  .sort())
+  run(psql, [...rollbackArgs, "-f", `supabase/migrations/${file}`]);
+// Newest first. Each of these rollbacks is function/trigger/policy-only.
+rollbackFile(
+  "supabase/rollback/20261022000300_screenshot_size_limit_rollback.sql",
+);
+rollbackFile(
+  "supabase/rollback/20261022000200_trainee_baseline_prerequisite_rollback.sql",
+);
+rollbackFile(
+  "supabase/rollback/20261022000100_admin_weekly_detail_rollback.sql",
+);
+rollbackFile("supabase/tests/baseline_prerequisite_rollback_after.sql");
+rollbackFile(
+  "supabase/rollback/20261021000100_admin_weekly_analytics_rollback.sql",
+);
+rollbackFile("supabase/tests/admin_weekly_rollback_after.sql");
+rollbackFile("supabase/tests/weekly_workflow_rollback_before.sql");
+rollbackFile(
+  "supabase/rollback/20261020000100_weekly_report_workflow_rollback.sql",
+);
+rollbackFile("supabase/tests/weekly_workflow_rollback_after.sql");
 console.log(
-  "PASS fresh local migrations, eleven SQL suites, three concurrency scenarios. Hosted Auth/PostgREST remain unverified.",
+  "PASS fresh local migrations, fourteen SQL suites, three concurrency scenarios. Hosted Auth/PostgREST remain unverified.",
 );

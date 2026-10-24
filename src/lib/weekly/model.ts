@@ -1,0 +1,569 @@
+import { z } from "zod";
+import { APP_LOCALE, APP_TIMEZONE } from "../config.ts";
+import {
+  adjacentWeek,
+  dateSchema,
+  weekBounds,
+  weekStart,
+} from "../steps/model.ts";
+
+// Weekly report rules shared by coach, admin and trainee screens. The database
+// (finalize_weekly_report) enforces the same rules; this module only derives
+// what to display. See docs/WEEKLY_REPORT_WORKFLOW.md.
+
+const letters = ["א", "ב", "ג", "ד", "ה", "ו", "ש"] as const;
+const dayNames = ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"];
+const utcDay = (date: string) => new Date(`${date}T12:00:00Z`).getUTCDay();
+/** Short day chip, e.g. "ג׳" (Hebrew geresh). */
+export const dayLetter = (date: string) => `${letters[utcDay(date)]}׳`;
+/** Day reference used inside validation messages, e.g. "יום ג'". */
+export const dayRef = (date: string) => `יום ${letters[utcDay(date)]}'`;
+export const dayName = (date: string) => dayNames[utcDay(date)]!;
+export const missingEvidenceMessage = (date: string) =>
+  `חסר צילום מסך ל${dayRef(date)}`;
+export const missingConversationMessage = "חסר תיעוד שיחה שבועית";
+
+export function weekDates(week: string) {
+  const start = new Date(`${weekStart(week)}T12:00:00Z`).getTime();
+  return Array.from({ length: 7 }, (_, i) =>
+    new Date(start + i * 86400000).toISOString().slice(0, 10),
+  );
+}
+const at = (date: string) => new Date(`${date}T12:00:00Z`);
+/** Locale-aware range such as "18–24 באוק׳ 2026" (no manual concatenation). */
+export function formatWeekRange(week: string) {
+  const { start, end } = weekBounds(week);
+  return new Intl.DateTimeFormat(APP_LOCALE, {
+    timeZone: APP_TIMEZONE,
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  }).formatRange(at(start), at(end));
+}
+export function formatDayMonth(date: string) {
+  return new Intl.DateTimeFormat(APP_LOCALE, {
+    timeZone: APP_TIMEZONE,
+    day: "numeric",
+    month: "numeric",
+  }).format(at(date));
+}
+export function formatDateTime(value: string) {
+  return new Intl.DateTimeFormat(APP_LOCALE, {
+    timeZone: APP_TIMEZONE,
+    dateStyle: "short",
+    timeStyle: "short",
+  }).format(new Date(value));
+}
+/** The Sunday workflow reports on the last completed Sunday–Saturday week. */
+export const previousReportingWeek = (today: string) =>
+  adjacentWeek(weekStart(today), -1)!;
+export const currentWeek = (today: string) => weekStart(today);
+export function weekParam(value: unknown, today: string) {
+  return typeof value === "string" &&
+    dateSchema.safeParse(value).success &&
+    value <= today
+    ? weekStart(value)
+    : previousReportingWeek(today);
+}
+export type WeekKind = "current" | "previous" | "older";
+export function weekKind(week: string, today: string): WeekKind {
+  return week === currentWeek(today)
+    ? "current"
+    : week === previousReportingWeek(today)
+      ? "previous"
+      : "older";
+}
+
+export const dayFactSchema = z.object({
+  date: dateSchema,
+  steps: z.number().int().nonnegative(),
+  evidence: z.boolean(),
+  strength: z.boolean().nullable(),
+  aerobic: z.boolean().nullable(),
+  updated_at: z.string().optional(),
+});
+export type DayFact = z.infer<typeof dayFactSchema>;
+export const conversationFactSchema = z.object({
+  status: z.enum(["held", "not_held"]).nullable(),
+  call_completed: z.boolean(),
+  call_date: dateSchema.nullable().optional(),
+  medical_issue: z.boolean().nullable().optional(),
+  not_held_reason: z.string().optional(),
+  updated_at: z.string().optional(),
+  revision: z.number().int().positive().optional(),
+});
+export type ConversationFact = z.infer<typeof conversationFactSchema>;
+export const conversationRecordSchema = z.object({
+  id: z.uuid(),
+  coach_id: z.uuid(),
+  week_start: dateSchema,
+  call_completed: z.boolean(),
+  call_date: dateSchema.nullable(),
+  conversation_status: z.enum(["held", "not_held"]).nullable(),
+  conversation_method: z.enum(["phone", "video", "meeting"]).nullable(),
+  duration_minutes: z.number().int().nullable(),
+  what_worked: z.string(),
+  difficulties: z.string(),
+  next_week_goal: z.string(),
+  general_status: z.string(),
+  agreements: z.string(),
+  medical_issue: z.boolean().nullable(),
+  additional_note: z.string(),
+  not_held_reason: z.string(),
+  revision: z.number().int().positive(),
+  updated_at: z.string(),
+});
+export type ConversationRecord = z.infer<typeof conversationRecordSchema>;
+export const finalizationFactSchema = z.object({
+  revision: z.number().int().positive(),
+  finalized_at: z.string(),
+  finalized_by_name: z.string(),
+  reported_days: z.number().int().nonnegative(),
+  expected_days: z.number().int().nonnegative(),
+  conversation_status: z.enum(["held", "not_held"]),
+});
+export type FinalizationFact = z.infer<typeof finalizationFactSchema>;
+export const statusRowSchema = z.object({
+  trainee_id: z.uuid(),
+  trainee_name: z.string(),
+  coach_id: z.uuid().nullable(),
+  coach_name: z.string().nullable(),
+  starts_on: dateSchema,
+  ends_on: dateSchema.nullable(),
+  days: z.array(dayFactSchema),
+  step_target: z.number().nullable(),
+  conversation: conversationFactSchema.nullable(),
+  finalization: finalizationFactSchema.nullable(),
+});
+export type StatusRow = z.infer<typeof statusRowSchema>;
+export const statusesSchema = z.object({
+  week_start: dateSchema,
+  today: dateSchema,
+  trainees: z.array(statusRowSchema),
+});
+export const alertSchema = z.object({
+  trainee_id: z.uuid(),
+  trainee_name: z.string(),
+  coach_name: z.string().nullable(),
+  reporting_week: dateSchema,
+  kind: z.enum(["medical", "not_held"]),
+  not_held_reason: z.string(),
+  call_date: dateSchema.nullable(),
+  updated_at: z.string(),
+});
+export type WeeklyAlert = z.infer<typeof alertSchema>;
+
+export type DayState =
+  "complete" | "missing_evidence" | "not_reported" | "not_required" | "future";
+export type DayStatus = { date: string; state: DayState; fact?: DayFact };
+export function inPeriod(
+  date: string,
+  startsOn: string,
+  endsOn: string | null,
+) {
+  return date >= startsOn && (!endsOn || date <= endsOn);
+}
+export function dayStatuses(
+  week: string,
+  today: string,
+  startsOn: string,
+  endsOn: string | null,
+  facts: DayFact[],
+): DayStatus[] {
+  return weekDates(week).map((date) => {
+    const fact = facts.find((f) => f.date === date);
+    if (fact)
+      return {
+        date,
+        fact,
+        state: fact.evidence ? "complete" : "missing_evidence",
+      };
+    if (date > today) return { date, state: "future" };
+    if (!inPeriod(date, startsOn, endsOn))
+      return { date, state: "not_required" };
+    return { date, state: "not_reported" };
+  });
+}
+export const dayStateLabel: Record<DayState, string> = {
+  complete: "דווח עם צילום",
+  missing_evidence: "חסר צילום",
+  not_reported: "לא דווח",
+  not_required: "לא נדרש",
+  future: "טרם הגיע",
+};
+
+export type ConversationState = "none" | "held" | "not_held";
+export function conversationState(
+  c: ConversationFact | null,
+): ConversationState {
+  if (!c) return "none";
+  if (c.status) return c.status;
+  return c.call_completed ? "held" : "none";
+}
+export const conversationLabel: Record<ConversationState, string> = {
+  none: "טרם תועדה",
+  held: "התקיימה",
+  not_held: "לא התקיימה",
+};
+
+export type PrimaryState =
+  | "in_progress"
+  | "not_started"
+  | "awaiting_evidence"
+  | "awaiting_conversation"
+  | "ready"
+  | "completed"
+  | "closed_with_gaps";
+export type Tone = "success" | "warning" | "neutral" | "info" | "critical";
+export const primaryLabel: Record<PrimaryState, string> = {
+  in_progress: "שבוע בתהליך",
+  not_started: "טרם דווח",
+  awaiting_evidence: "ממתין לצילום",
+  awaiting_conversation: "ממתין לשיחה",
+  ready: "מוכן לסגירה",
+  completed: "הושלם",
+  closed_with_gaps: "נסגר עם חוסרים",
+};
+export const primaryTone: Record<PrimaryState, Tone> = {
+  in_progress: "info",
+  not_started: "neutral",
+  awaiting_evidence: "warning",
+  awaiting_conversation: "warning",
+  ready: "info",
+  completed: "success",
+  closed_with_gaps: "warning",
+};
+export type Flag = { key: string; label: string; tone: Tone };
+
+export type WeeklyInput = {
+  week: string;
+  today: string;
+  startsOn: string;
+  endsOn: string | null;
+  days: DayFact[];
+  conversation: ConversationFact | null;
+  finalization: FinalizationFact | null;
+  /** Medical/not-held details are only loaded for coaches and admins. */
+  conversationVisible?: boolean;
+};
+export function weeklyStatus(input: WeeklyInput) {
+  const { week, today, startsOn, endsOn } = input;
+  const end = weekBounds(week).end;
+  const ended = end < today;
+  const days = dayStatuses(week, today, startsOn, endsOn, input.days);
+  const required = days.filter(
+    (d) => d.date <= today && inPeriod(d.date, startsOn, endsOn),
+  );
+  const expected = required.length;
+  const reported = required.filter((d) => d.fact).length;
+  const reportedAll = days.filter((d) => d.fact);
+  // Same scope as the server rule: reported days inside the reporting period.
+  const missingEvidence = reportedAll
+    .filter(
+      (d) =>
+        d.state === "missing_evidence" && inPeriod(d.date, startsOn, endsOn),
+    )
+    .map((d) => d.date);
+  const unreported = required.filter((d) => !d.fact).map((d) => d.date);
+  const visible = input.conversationVisible !== false;
+  const conversation = conversationState(input.conversation);
+  const medical = visible && input.conversation?.medical_issue === true;
+  const issues = missingEvidence.map(missingEvidenceMessage);
+  if (ended && visible && conversation === "none")
+    issues.push(missingConversationMessage);
+  // Rule set (also enforced server-side): a closed week has evidence for every
+  // reported day, a documented conversation and explicitly acknowledged gaps.
+  const valid =
+    ended && missingEvidence.length === 0 && conversation !== "none";
+  const finalization = input.finalization;
+  const finalized = !!finalization;
+  const finalizedAt = finalization?.finalized_at ?? "";
+  const modifiedAfter =
+    finalized &&
+    (input.days.some((d) => (d.updated_at ?? "") > finalizedAt) ||
+      (input.conversation?.updated_at ?? "") > finalizedAt);
+  const full = reported === expected && conversation === "held";
+  let primary: PrimaryState;
+  if (!ended) primary = "in_progress";
+  else if (finalized && valid)
+    primary = full ? "completed" : "closed_with_gaps";
+  else if (missingEvidence.length) primary = "awaiting_evidence";
+  else if (reported === 0 && conversation === "none" && !finalized)
+    primary = "not_started";
+  else if (conversation === "none")
+    primary = visible ? "awaiting_conversation" : "ready";
+  else primary = "ready";
+  const flags: Flag[] = [
+    {
+      key: "coverage",
+      label: `${reported}/${expected} ימים דווחו`,
+      tone: expected > 0 && reported === expected ? "success" : "neutral",
+    },
+  ];
+  if (missingEvidence.length && primary !== "awaiting_evidence")
+    flags.push({
+      key: "evidence",
+      label:
+        missingEvidence.length === 1
+          ? "חסר צילום אחד"
+          : `חסרים ${missingEvidence.length} צילומים`,
+      tone: "warning",
+    });
+  if (
+    ended &&
+    visible &&
+    conversation === "none" &&
+    primary !== "awaiting_conversation"
+  )
+    flags.push({ key: "conversation", label: "ממתין לשיחה", tone: "warning" });
+  if (conversation === "not_held")
+    flags.push({ key: "not_held", label: "שיחה לא התקיימה", tone: "warning" });
+  if (medical)
+    flags.push({
+      key: "medical",
+      label: "כאב או בעיה רפואית",
+      tone: "critical",
+    });
+  if (finalized && !valid)
+    flags.push({ key: "reopen", label: "נדרשת סגירה מחדש", tone: "warning" });
+  else if (finalized && modifiedAfter)
+    flags.push({ key: "edited", label: "עודכן אחרי הסגירה", tone: "neutral" });
+  const steps = reportedAll.map((d) => d.fact!.steps);
+  return {
+    ended,
+    days,
+    expected,
+    reported,
+    missingEvidence,
+    unreported,
+    conversation,
+    medical,
+    issues,
+    valid,
+    finalized,
+    modifiedAfter,
+    primary,
+    label: primaryLabel[primary],
+    tone: primaryTone[primary],
+    flags,
+    attention:
+      ["awaiting_evidence", "awaiting_conversation", "not_started"].includes(
+        primary,
+      ) ||
+      conversation === "not_held" ||
+      medical ||
+      (finalized && !valid),
+    canFinalize: valid,
+    averageSteps: steps.length
+      ? steps.reduce((s, n) => s + n, 0) / steps.length
+      : null,
+    strength: reportedAll.filter((d) => d.fact!.strength === true).length,
+    aerobic: reportedAll.filter((d) => d.fact!.aerobic === true).length,
+  };
+}
+export type WeeklyStatus = ReturnType<typeof weeklyStatus>;
+
+/** Coach's next step for a trainee card. */
+export function nextAction(status: WeeklyStatus) {
+  if (status.primary === "completed" || status.primary === "closed_with_gaps")
+    return "צפייה בדיווח";
+  if (status.primary === "ready") return "סגירת הדיווח";
+  if (status.reported === 0 && status.conversation === "none")
+    return "פתיחת דיווח שבועי";
+  return "המשך דיווח";
+}
+
+export function statusFor(row: StatusRow, week: string, today: string) {
+  return weeklyStatus({
+    week,
+    today,
+    startsOn: row.starts_on,
+    endsOn: row.ends_on,
+    days: row.days,
+    conversation: row.conversation,
+    finalization: row.finalization,
+  });
+}
+
+/** Separate completeness, adherence and conversation compliance. */
+export function cohortSummary(rows: StatusRow[], week: string, today: string) {
+  const statuses = rows.map((r) => statusFor(r, week, today));
+  const sum = (f: (s: WeeklyStatus) => number) =>
+    statuses.reduce((n, s) => n + f(s), 0);
+  const expectedDays = sum((s) => s.expected);
+  const ended = statuses.filter((s) => s.ended);
+  return {
+    trainees: rows.length,
+    completed: statuses.filter((s) => s.primary === "completed").length,
+    closedWithGaps: statuses.filter((s) => s.primary === "closed_with_gaps")
+      .length,
+    finalized: statuses.filter((s) => s.finalized && s.valid).length,
+    attention: statuses.filter((s) => s.attention).length,
+    awaitingEvidence: statuses.filter((s) => s.missingEvidence.length > 0)
+      .length,
+    awaitingConversation: ended.filter((s) => s.conversation === "none").length,
+    conversationsHeld: ended.filter((s) => s.conversation === "held").length,
+    conversationsNotHeld: statuses.filter((s) => s.conversation === "not_held")
+      .length,
+    conversationsExpected: ended.length,
+    medical: statuses.filter((s) => s.medical).length,
+    reportedDays: sum((s) => s.reported),
+    expectedDays,
+    coverage: expectedDays ? sum((s) => s.reported) / expectedDays : null,
+  };
+}
+
+export const statusFilters = [
+  ["all", "הכול"],
+  ["attention", "דורש טיפול"],
+  ["awaiting_evidence", "ממתין לצילום"],
+  ["awaiting_conversation", "ממתין לשיחה"],
+  ["not_held", "שיחה לא התקיימה"],
+  ["medical", "בעיה רפואית"],
+  ["completed", "הושלם"],
+] as const;
+export type StatusFilter = (typeof statusFilters)[number][0];
+export function matchesFilter(s: WeeklyStatus, filter: StatusFilter) {
+  switch (filter) {
+    case "all":
+      return true;
+    case "attention":
+      return s.attention;
+    case "awaiting_evidence":
+      return s.missingEvidence.length > 0;
+    case "awaiting_conversation":
+      return s.ended && s.conversation === "none";
+    case "not_held":
+      return s.conversation === "not_held";
+    case "medical":
+      return s.medical;
+    case "completed":
+      return s.primary === "completed";
+  }
+}
+
+// Weekly conversation form (server re-validates; the database enforces shape).
+const text = z.string().trim().max(500);
+export const conversationInputSchema = z.discriminatedUnion("status", [
+  z
+    .object({
+      status: z.literal("held"),
+      trainee_id: z.uuid(),
+      reporting_week: dateSchema.refine((d) => weekStart(d) === d),
+      revision: z.number().int().positive().nullable(),
+      call_date: dateSchema,
+      method: z.enum(["phone", "video", "meeting"], {
+        error: "יש לבחור אופן שיחה.",
+      }),
+      duration: z
+        .number({ error: "יש להזין משך שיחה בדקות." })
+        .int("משך השיחה צריך להיות מספר שלם של דקות.")
+        .min(1, "משך השיחה צריך להיות לפחות דקה אחת.")
+        .max(600, "משך השיחה ארוך מדי (עד 600 דקות)."),
+      what_worked: text.min(1, "יש לתעד מה עבד השבוע."),
+      difficulties: text.min(1, "יש לתעד מה היה קשה."),
+      next_week_goal: text.min(1, "יש לתעד יעד שסוכם לשבוע הבא."),
+      medical_issue: z.boolean({
+        error: "יש לסמן אם עלה כאב או בעיה רפואית.",
+      }),
+      note: text,
+    })
+    .strict(),
+  z
+    .object({
+      status: z.literal("not_held"),
+      trainee_id: z.uuid(),
+      reporting_week: dateSchema.refine((d) => weekStart(d) === d),
+      revision: z.number().int().positive().nullable(),
+      reason: text.min(1, "יש לפרט מדוע השיחה לא התקיימה."),
+      note: text,
+    })
+    .strict(),
+]);
+export type ConversationInput = z.infer<typeof conversationInputSchema>;
+export const conversationWeek = (reportingWeek: string) =>
+  adjacentWeek(reportingWeek, 1)!;
+export const methodLabel = { phone: "טלפון", video: "וידאו", meeting: "פגישה" };
+
+export const finalizeInputSchema = z
+  .object({
+    trainee_id: z.uuid(),
+    week_start: dateSchema.refine((d) => weekStart(d) === d),
+    acknowledged_missing: z.array(dateSchema).max(7),
+    revision: z.number().int().positive().nullable(),
+  })
+  .strict();
+export const evidenceInputSchema = z
+  .object({
+    trainee_id: z.uuid(),
+    date: dateSchema,
+    revision: z.number().int().nonnegative(),
+    upload_id: z.uuid(),
+    replace: z.boolean(),
+  })
+  .strict();
+export const detachInputSchema = z
+  .object({
+    trainee_id: z.uuid(),
+    date: dateSchema,
+    revision: z.number().int().positive(),
+  })
+  .strict();
+
+// Bulk upload planning (pure; used by the client grid and unit tests).
+export type PlannedImage = {
+  id: string;
+  date: string | null;
+  replace: boolean;
+  done?: boolean;
+};
+export type DayOption = {
+  date: string;
+  reported: boolean;
+  hasEvidence: boolean;
+  selectable: boolean;
+};
+/** Default: selection order → Sunday, Monday, …; extras stay unassigned. */
+export function defaultAssignments(
+  count: number,
+  week: string,
+  taken: string[] = [],
+) {
+  const free = weekDates(week).filter((d) => !taken.includes(d));
+  return Array.from({ length: count }, (_, i) => free[i] ?? null);
+}
+export function planIssues(images: PlannedImage[], options: DayOption[]) {
+  const issues = new Map<string, string>();
+  const pending = images.filter((i) => !i.done);
+  for (const image of pending) {
+    if (!image.date) {
+      issues.set(image.id, "יש לבחור יום או להסיר את התמונה.");
+      continue;
+    }
+    const day = options.find((o) => o.date === image.date);
+    if (!day?.selectable) {
+      issues.set(image.id, "לא ניתן לשייך תמונה ליום זה.");
+      continue;
+    }
+    if (pending.filter((i) => i.date === image.date).length > 1) {
+      issues.set(
+        image.id,
+        `שויכה יותר מתמונה אחת ל${dayRef(image.date)}. כל יום מקבל צילום אחד — בחרו יום אחר או הסירו תמונה.`,
+      );
+      continue;
+    }
+    if (!day.reported) {
+      issues.set(
+        image.id,
+        `ל${dayRef(image.date)} אין עדיין נתוני צעדים. שמרו קודם את נתוני היום או בחרו יום אחר.`,
+      );
+      continue;
+    }
+    if (day.hasEvidence && !image.replace)
+      issues.set(
+        image.id,
+        `ל${dayRef(image.date)} כבר יש צילום. סמנו "החלפת הצילום הקיים" או בחרו יום אחר.`,
+      );
+  }
+  return issues;
+}

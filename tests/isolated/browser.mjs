@@ -155,34 +155,50 @@ export async function browserVerification({
       );
       await wait("!location.pathname.startsWith('/login')", "password sign-in");
     };
-    const file = async () => {
-      const { root } = await command("DOM.getDocument");
+    const file = async (scope) => {
+      const { root } = await command("DOM.getDocument", { depth: -1 });
       const { nodeId } = await command("DOM.querySelector", {
         nodeId: root.nodeId,
-        selector: "input[name=screenshot]",
+        selector: scope + " input[name=screenshot]",
       });
       assert.ok(nodeId);
       await command("DOM.setFileInputFiles", { nodeId, files: [png] });
     };
-    const report = async (steps, evidence = false) => {
+    // Opens the given day in the weekly report (if not already open), saves
+    // steps and explicit workout answers, optionally with a screenshot.
+    const report = async (steps, evidence = false, date = dates.today) => {
+      const scope = "#day-" + date;
+      if (
+        !(await evaluate(
+          `!!document.querySelector('${scope} input[name=steps]')`,
+        ))
+      ) {
+        await wait(
+          `(()=>{const e=document.querySelector('${scope} button[aria-label^="עריכת"],${scope} button[aria-label^="דיווח"]');return e&&Object.keys(e).some(k=>k.startsWith('__reactProps$'));})()`,
+          "day edit hydration",
+        );
+        await evaluate(
+          `document.querySelector('${scope} button[aria-label^="עריכת"],${scope} button[aria-label^="דיווח"]').click()`,
+        );
+      }
       await wait(
-        "(()=>{const e=document.querySelector('input[name=steps]');return e&&Object.keys(e).some(k=>k.startsWith('__reactProps$'));})()",
+        `(()=>{const e=document.querySelector('${scope} input[name=steps]');return e&&Object.keys(e).some(k=>k.startsWith('__reactProps$'));})()`,
         "daily form hydration",
       );
-      await fill("input[name=steps]", String(steps));
-      await fill("select[name=strength]", "true");
-      await fill("select[name=aerobic]", "false");
-      if (evidence) await file();
+      await fill(scope + " input[name=steps]", String(steps));
       await evaluate(
-        "document.querySelector('input[name=steps]').form.requestSubmit()",
+        `document.querySelector('${scope} input[name=strength][value=true]').click()`,
+      );
+      await evaluate(
+        `document.querySelector('${scope} input[name=aerobic][value=false]').click()`,
+      );
+      if (evidence) await file(scope);
+      await evaluate(
+        `document.querySelector('${scope} button[value=close]').click()`,
       );
       await wait(
-        "document.querySelector('[role=status]')?.textContent.includes('נשמר')",
+        `!document.querySelector('${scope} input[name=steps]') && Array.from(document.querySelectorAll('[role=status]')).some(e=>e.textContent.includes('נשמר'))`,
         "daily submission",
-      );
-      await wait(
-        "!document.querySelector('input[name=steps]').disabled",
-        "refresh",
       );
     };
     const shot = async (name) => {
@@ -286,24 +302,24 @@ export async function browserVerification({
     }
     await login(4);
     await go("/app?reportWeek=" + dates.today);
-    await report(0, true);
+    await report(0, true, dates.today);
     await shot("trainee-zero");
     pass(
       "Edge: real trainee password login, daily form, screenshot upload and zero submission",
     );
     await login(2);
     await go("/coach/trainees/" + ids[3] + "?reportWeek=" + dates.today);
-    await report(8500);
+    await report(8500, false, dates.today);
     await shot("coach-correction");
     pass("Edge: assigned coach corrects trainee-created daily report");
     // Genuine browser backfill for a second assigned trainee without daily data.
     await go("/coach/trainees/" + ids[4] + "?reportWeek=" + dates.week);
-    await report(9200, true);
+    await report(9200, true, dates.week);
     await shot("coach-backfill");
     pass("Edge: coach backfills and uploads for assigned trainee");
     await login(5);
     await go("/app?reportWeek=" + dates.week);
-    await report(9100);
+    await report(9100, false, dates.week);
     pass("Edge: trainee corrects coach-created report");
     await login(1);
     await go("/admin/pilot/" + ids[4] + "?reportWeek=" + dates.week);
@@ -326,14 +342,21 @@ export async function browserVerification({
     pass("Edge: admin reviews current revision; activity is read-only");
     await go("/admin/pilot?reportWeek=" + dates.week);
     await wait(
-      "document.body.innerText.includes('אחריות לדיווח')",
+      "document.body.innerText.includes('כיסוי ימי דיווח') && document.body.textContent.includes('אחריות לדיווח')",
       "admin dashboard",
     );
     await shot("admin-compliance");
     pass("Edge: admin compliance and attribution dashboard loads");
     await login(5);
     await go("/app?reportWeek=" + dates.week);
-    await report(9000);
+    await report(9000, false, dates.week);
+    await evaluate(
+      `Array.from(document.querySelectorAll('#day-${dates.week} button')).find(b=>b.textContent.includes('פרטים')).click()`,
+    );
+    await wait(
+      "document.body.innerText.includes('ממתין לאימות')",
+      "review status",
+    );
     assert.ok(
       await evaluate("document.body.innerText.includes('ממתין לאימות')"),
     );
@@ -350,41 +373,45 @@ export async function browserVerification({
     );
     pass("Edge: unrelated coach cannot open reporting form");
     await login(2);
-    await go("/coach/trainees/" + ids[3] + "?reportWeek=" + dates.today);
-    await wait("!!document.querySelector('input[name=steps]')", "coach form");
-    // Existing weekly call dialog and server action, unchanged by daily reporting.
+    await go("/coach/trainees/" + ids[3] + "?reportWeek=" + dates.week);
     await wait(
-      "(()=>{const e=Array.from(document.querySelectorAll('button')).find(b=>b.textContent.includes('תיעוד שיחה שבועית')||b.textContent.includes('עדכון השיחה השבועית'));return e&&Object.keys(e).some(k=>k.startsWith('__reactProps$'));})()",
-      "weekly call hydration",
+      "(()=>{const e=document.querySelector('#conversation input[name=status][value=held]');return e&&Object.keys(e).some(k=>k.startsWith('__reactProps$'));})()",
+      "weekly conversation hydration",
     );
     await evaluate(
-      "Array.from(document.querySelectorAll('button')).find(b=>b.textContent.includes('תיעוד שיחה שבועית')||b.textContent.includes('עדכון השיחה השבועית')).click()",
+      "document.querySelector('#conversation input[name=status][value=held]').click()",
     );
     await wait(
-      "!!document.querySelector('dialog[open]')",
-      "weekly coaching dialog",
+      "!!document.querySelector('#conversation input[name=call_date]')",
+      "conversation fields",
     );
+    await fill("#conversation input[name=call_date]", dates.today);
+    await fill("#conversation input[name=duration]", "15");
     await evaluate(
-      "document.querySelector('dialog input[name=callCompleted]').click()",
+      "document.querySelector('#conversation input[name=method][value=phone]').click()",
     );
-    await fill("dialog input[name=callDate]", dates.today);
-    for (const name of [
-      "generalStatus",
-      "difficulties",
-      "agreements",
-      "nextWeekGoal",
-    ])
+    for (const name of ["what_worked", "difficulties", "next_week_goal"])
       await fill(
-        "dialog [name=" + name + "]",
+        "#conversation textarea[name=" + name + "]",
         "Isolated browser coaching test",
       );
-    await evaluate("document.querySelector('dialog form').requestSubmit()");
+    await evaluate(
+      "document.querySelector('#conversation input[name=medical_issue][value=false]').click()",
+    );
+    await evaluate(
+      "document.querySelector('#conversation form').requestSubmit()",
+    );
     await wait(
-      "!document.querySelector('dialog[open]')",
-      "weekly coaching save",
+      "document.querySelector('#conversation').innerText.includes('שיחה התקיימה')",
+      "weekly conversation save",
     );
     await shot("weekly-coaching-preserved");
-    pass("Edge: existing weekly coaching dialog saves successfully");
+    pass(
+      "Edge: weekly conversation saves on the existing weekly check-in record",
+    );
+    await evaluate(
+      "(()=>{const d=document.querySelector('input[name=average_daily_steps]')?.closest('details');if(d)d.open=true})()",
+    );
     await go("/coach/trainees/" + ids[3] + "?reportWeek=" + dates.week);
     await wait(
       "!!document.querySelector('input[name=average_daily_steps]')",

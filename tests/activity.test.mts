@@ -90,7 +90,7 @@ test("first-day progress displays one recorded workout and suppresses the old pr
   assert.match(markup, /6,000/);
 });
 
-test("baseline accepts nonzero interview values and manual or historical steps", () => {
+test("baseline requires all three pre-program values; zero is valid; invalid values rejected", () => {
   const base = {
     traineeId: "90000000-0000-4000-8000-000000000004",
     programStart: "2026-09-01",
@@ -101,9 +101,20 @@ test("baseline accepts nonzero interview values and manual or historical steps",
   };
   assert.ok(baselineInputSchema.safeParse(base).success);
   assert.ok(
-    baselineInputSchema.safeParse({ ...base, manualSteps: null }).success,
+    baselineInputSchema.safeParse({
+      ...base,
+      manualSteps: 0,
+      strength: 0,
+      cardio: 0,
+    }).success,
+    "zero is a genuine baseline value",
   );
   for (const change of [
+    { manualSteps: null },
+    { strength: null },
+    { cardio: null },
+    { manualSteps: Number.NaN },
+    { strength: Number.POSITIVE_INFINITY },
     { strength: -1 },
     { cardio: 8 },
     { programEnd: "2026-09-13" },

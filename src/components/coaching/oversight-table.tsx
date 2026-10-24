@@ -19,7 +19,7 @@ export function CoachingOversightTable({
           <tr>
             {[
               "מתאמן",
-              "מאמן אחראי",
+              "סטודנט מלווה אחראי",
               "שיחת השבוע",
               "שיחה אחרונה",
               "יעד נוכחי / לשבוע הבא",
@@ -42,7 +42,9 @@ export function CoachingOversightTable({
                   {row.trainee_name}
                 </Link>
               </th>
-              <td className="p-3">{row.coach_name ?? "אין מאמן משויך"}</td>
+              <td className="p-3">
+                {row.coach_name ?? "אין סטודנט מלווה משויך"}
+              </td>
               <td className="p-3">
                 {row.call_completed
                   ? "הושלמה ותועדה"
@@ -75,7 +77,7 @@ export function CoachingOversightTable({
                 )}
                 {row.prior_call_overdue && <p>שיחה משבוע קודם חסרה</p>}
                 {row.coach_id === null && (
-                  <p className="font-semibold">אין מאמן משויך</p>
+                  <p className="font-semibold">אין סטודנט מלווה משויך</p>
                 )}
                 {row.missing_report_days >= 3 && (
                   <p>
@@ -85,7 +87,8 @@ export function CoachingOversightTable({
                 )}
                 {row.attention_week && (
                   <p className="font-semibold">
-                    המאמן ביקש תשומת לב ({formatDate(row.attention_week)}):{" "}
+                    הסטודנט המלווה ביקש תשומת לב (
+                    {formatDate(row.attention_week)}):{" "}
                     {row.attention_reason || "ללא סיבה נוספת"}
                   </p>
                 )}

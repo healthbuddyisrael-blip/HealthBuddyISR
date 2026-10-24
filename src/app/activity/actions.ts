@@ -11,12 +11,13 @@ export async function createActivityBaseline(input: unknown) {
   await requireAuthenticatedUser();
   const profile = await getCurrentProfile();
   if (!profile || !["coach", "admin"].includes(profile.role))
-    return { ok: false, message: "אין הרשאה לשמור נתוני פתיחה." };
+    return { ok: false, message: "אין הרשאה לשמור נתוני בסיס." };
   const parsed = baselineInputSchema.safeParse(input);
   if (!parsed.success)
     return {
       ok: false,
-      message: "יש לבדוק את הערכים ואת תאריכי התוכנית (לפחות 14 ימים).",
+      message:
+        "יש להזין את שלושת הערכים (0 ומעלה; עד 7 אימונים בשבוע) ותאריכי תוכנית של 14 ימים לפחות.",
     };
   const v = parsed.data;
   const client = await createClient();
@@ -33,11 +34,18 @@ export async function createActivityBaseline(input: unknown) {
     return {
       ok: false,
       message:
-        "השמירה נכשלה. ללא 7 ימי צעדים לפני התוכנית נדרש ערך ידני. נתוני פתיחה קיימים נשארים קבועים.",
+        error.code === "23505"
+          ? "נתוני הבסיס של המתאמן כבר נשמרו ואינם ניתנים לשינוי."
+          : error.code === "42501"
+            ? "רק הסטודנט המלווה המשויך או מנהל יכולים לשמור נתוני בסיס."
+            : "השמירה נכשלה. בדקו את הערכים ואת תאריכי התוכנית ונסו שוב.",
     };
   }
   revalidatePath("/app");
   revalidatePath("/coach", "layout");
   revalidatePath("/admin", "layout");
-  return { ok: true, message: "נתוני הפתיחה נשמרו." };
+  return {
+    ok: true,
+    message: "נתוני הבסיס נשמרו. אפשר להתחיל לדווח עבור המתאמן.",
+  };
 }

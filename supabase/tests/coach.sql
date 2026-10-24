@@ -53,6 +53,8 @@ select pg_temp.assert_true(public.get_coach_dashboard(1,'Other')->>'total'='0','
 select pg_temp.assert_true(public.get_coach_dashboard(2)->'trainees'='[]'::jsonb,'pagination returns bounded page');
 select pg_temp.assert_true((select item->>'last_reported_date'='2026-10-02' from jsonb_array_elements(public.get_coach_dashboard()->'trainees') item where item->>'trainee_id'='70000000-0000-4000-8000-000000000003'),'last report is MAX date');
 select pg_temp.assert_true((select item->'today_steps'='null'::jsonb and item->'last_reported_date'='null'::jsonb from jsonb_array_elements(public.get_coach_dashboard()->'trainees') item where item->>'trainee_id'='70000000-0000-4000-8000-000000000005'),'absence is not zero or fabricated date');
+-- Baseline prerequisite (20261022000200): saved through the authorized RPC first.
+select public.create_activity_baseline('70000000-0000-4000-8000-000000000003',public.business_date(),public.business_date()+13,3000,1,0);
 select public.set_today_step_target('70000000-0000-4000-8000-000000000003',10000);
 select pg_temp.assert_true((select count(*)=1 and max(target_steps)=10000 from public.step_targets where trainee_id='70000000-0000-4000-8000-000000000003' and effective_from=public.business_date()),'target creates today transition');
 select pg_temp.assert_true(public.get_step_target('70000000-0000-4000-8000-000000000003','2026-10-01')=8000,'past target stays unchanged');
@@ -83,6 +85,10 @@ select set_config('request.jwt.claim.sub','70000000-0000-4000-8000-000000000001'
 select pg_temp.expect_error($q$update public.step_targets set target_steps=1 where effective_from='2026-10-01'$q$,'23514');
 select pg_temp.expect_error($q$update public.step_targets set created_by='70000000-0000-4000-8000-000000000002' where trainee_id='70000000-0000-4000-8000-000000000003' and effective_from='2026-10-02'$q$,'23514');
 select pg_temp.assert_true(not has_function_privilege('anon','public.get_coach_dashboard(integer,text)','EXECUTE') and not has_function_privilege('service_role','public.set_today_step_target(uuid,integer)','EXECUTE'),'execution grants closed');
+-- Fixture baselines (20261022000200 requires one before any programme write).
+reset role;
+insert into public.activity_baselines(trainee_id,baseline_average_daily_steps,baseline_strength_sessions_per_week,baseline_cardio_sessions_per_week,baseline_period_start,baseline_period_end,program_start,program_end,steps_source)
+select id,3000,1,0,public.business_date()-7,public.business_date()-1,public.business_date(),public.business_date()+13,'manual' from public.profiles where role='trainee' and id::text like '70000000-0000-4000-8000-000000000005%' on conflict do nothing;
 set local role authenticated;
 select pg_temp.expect_error($q$select public.get_coach_dashboard(1,'','70000000-0000-4000-8000-000000000002'::uuid)$q$,'42883');
 select pg_temp.expect_error($q$select public.set_today_step_target('70000000-0000-4000-8000-000000000003'::uuid,1,public.business_date()+1)$q$,'42883');

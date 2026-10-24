@@ -36,3 +36,23 @@ export async function loadActivity(
   }
   return { progress: parsed.data, weeks: parsedWeeks.data };
 }
+
+/**
+ * Trainee ids (among `traineeIds`) that already have a saved baseline. RLS
+ * limits a student companion to assigned trainees. null = read failed.
+ */
+export async function baselineStatus(
+  traineeIds: string[],
+): Promise<Set<string> | null> {
+  if (traineeIds.length === 0) return new Set();
+  const client = await createClient();
+  const { data, error } = await client
+    .from("activity_baselines")
+    .select("trainee_id")
+    .in("trainee_id", traineeIds);
+  if (error) {
+    console.error("baseline status read failed", { code: error.code });
+    return null;
+  }
+  return new Set((data ?? []).map((row) => row.trainee_id as string));
+}

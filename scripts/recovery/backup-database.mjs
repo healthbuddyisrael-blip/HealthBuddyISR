@@ -1,4 +1,4 @@
-import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
+import {writeFileSync,mkdirSync} from 'node:fs';
 import {archive,hash} from './archive.mjs';
 import {runPG,stagingConnection,productionConnection} from './postgres.mjs';
 const mode=process.argv[2];

@@ -49,6 +49,8 @@ insert into public.step_targets(trainee_id,target_steps,effective_from,created_b
 set constraints all immediate;
 set local role authenticated;
 select set_config('request.jwt.claim.sub','80000000-0000-4000-8000-000000000002',true);
+-- Baseline prerequisite (20261022000200): saved through the authorized RPC first.
+select public.create_activity_baseline('80000000-0000-4000-8000-000000000005',public.business_date(),public.business_date()+13,3000,1,0);
 select public.set_today_step_target('80000000-0000-4000-8000-000000000005',10000);
 reset role;
 select set_config('test.business_timestamp','2026-10-10T12:00:00Z',true);

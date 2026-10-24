@@ -82,7 +82,6 @@ export function WeeklyStepCalendar({
   onEdit,
   pending,
   basePath = "/app",
-  range,
   callsPage,
 }: {
   week: string;
@@ -91,7 +90,6 @@ export function WeeklyStepCalendar({
   onEdit: (day: Day) => void;
   pending: boolean;
   basePath?: string;
-  range?: 7 | 30;
   callsPage?: number;
 }) {
   const router = useRouter();
@@ -105,7 +103,7 @@ export function WeeklyStepCalendar({
     next = adjacentWeek(displayedWeek, 1);
   const bounds = weekBounds(displayedWeek);
   const href = (date: string) =>
-    `${basePath}?${new URLSearchParams({ week: date, ...(range ? { range: String(range) } : {}), ...(callsPage && callsPage > 1 ? { callsPage: String(callsPage) } : {}) })}`;
+    `${basePath}?${new URLSearchParams({ week: date, ...(callsPage && callsPage > 1 ? { callsPage: String(callsPage) } : {}) })}`;
   const navigationClass =
     "flex size-12 shrink-0 items-center justify-center rounded-xl border focus-visible:outline-2 focus-visible:outline-ring hover:bg-muted";
   const navigate = (

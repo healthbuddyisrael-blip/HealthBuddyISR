@@ -3,20 +3,21 @@ import type { z } from "zod";
 import { ProgressRing } from "@/components/steps/progress-ring";
 import { completion, formatSteps } from "@/lib/steps/model";
 import { lastReported } from "@/lib/coach/model";
-import type { adminTraineeSchema, AnalyticsRange } from "@/lib/admin/model";
+import type { adminTraineeSchema } from "@/lib/admin/model";
+import { formatWeekRange } from "@/lib/weekly/model";
 import { TraineeAnalyticsMetrics } from "./analytics-metrics";
-import { analyticsHref } from "./analytics-controls";
+import { weekHref } from "./analytics-controls";
 
 export function TraineeAnalyticsList({
   trainees,
   coachId,
   today,
-  range,
+  week,
 }: {
   trainees: z.infer<typeof adminTraineeSchema>[];
   coachId: string;
   today: string;
-  range: AnalyticsRange;
+  week: string;
 }) {
   return (
     <ul className="grid gap-4 lg:grid-cols-2">
@@ -27,9 +28,9 @@ export function TraineeAnalyticsList({
         >
           <h3 className="text-lg font-bold">
             <Link
-              href={analyticsHref(
+              href={weekHref(
                 `/admin/coaches/${coachId}/trainees/${trainee.trainee_id}`,
-                range,
+                week,
               )}
               className="inline-flex min-h-12 items-center underline focus-visible:outline-2 focus-visible:outline-ring"
               aria-label={`נתוני המתאמן ${trainee.full_name}`}
@@ -71,7 +72,9 @@ export function TraineeAnalyticsList({
             />
           </div>
           <div className="border-t pt-4">
-            <h4 className="mb-3 font-semibold">{range} ימים אחרונים</h4>
+            <h4 className="num mb-3 font-semibold">
+              שבוע {formatWeekRange(week)}
+            </h4>
             <TraineeAnalyticsMetrics metrics={trainee} />
           </div>
         </li>

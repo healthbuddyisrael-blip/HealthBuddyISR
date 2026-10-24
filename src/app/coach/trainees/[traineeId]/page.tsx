@@ -4,12 +4,15 @@ import { requireRole } from "@/lib/auth/session";
 import { loadCoachDetail } from "@/lib/coach/server";
 import { businessDate, selectedWeek } from "@/lib/steps/model";
 import { historyPage } from "@/lib/coaching/model";
-import { pilotMembership, loadPilotDetail } from "@/lib/pilot/server";
-import { pilotWeek } from "@/lib/pilot/model";
-import { ReportWorkspace } from "@/components/pilot/report-workspace";
+import { pilotMembership } from "@/lib/pilot/server";
+import { weekParam } from "@/lib/weekly/model";
+import { WeeklyReportPage } from "@/components/weekly/weekly-report-page";
 import { createClient } from "@/lib/supabase/server";
 import { notFound } from "next/navigation";
+import Link from "next/link";
 import { z } from "zod";
+import { baselineStatus } from "@/lib/activity/server";
+import { BaselineOnboarding } from "@/components/activity/baseline-onboarding";
 
 export default async function TraineeDetailsPage({
   params,
@@ -39,6 +42,13 @@ export default async function TraineeDetailsPage({
   if (ownership.error)
     return <DataLoadError message="לא הצלחנו לבדוק את שיוך המתאמן." />;
   if (!ownership.data) notFound();
+  // Mandatory onboarding: no reporting/coaching screens until the baseline
+  // exists (also enforced by the database for every write path).
+  const baseline = await baselineStatus([traineeId]);
+  if (!baseline)
+    return <DataLoadError message="לא הצלחנו לבדוק את נתוני הבסיס. נסו שוב." />;
+  if (!baseline.has(traineeId))
+    return <BaselineOnboarding traineeId={traineeId} />;
   const member = await pilotMembership(traineeId);
   if (
     member &&
@@ -46,20 +56,16 @@ export default async function TraineeDetailsPage({
       (!member.ends_on || member.ends_on >= today)) ||
       search.reportWeek !== undefined)
   ) {
-    const pilot = await loadPilotDetail(
-      traineeId,
-      pilotWeek(search.reportWeek, today),
-      false,
-      historyPage(search.reportPage),
-    );
-    return pilot ? (
-      <ReportWorkspace
-        key={pilot.week}
-        data={pilot}
+    const week = weekParam(search.reportWeek, today);
+    return (
+      <WeeklyReportPage
+        traineeId={traineeId}
+        week={week}
+        role="coach"
         basePath={`/coach/trainees/${traineeId}`}
+        backHref={`/coach?week=${week}`}
+        progressHref={`/coach/trainees/${traineeId}/progress`}
       />
-    ) : (
-      <DataLoadError message="לא הצלחנו לטעון את נתוני הדיווח." />
     );
   }
   const week = selectedWeek(search.week, today, search.month);
@@ -71,5 +77,15 @@ export default async function TraineeDetailsPage({
   );
   if (!data)
     return <DataLoadError message="לא הצלחנו לטעון את פרטי המתאמן. נסו שוב." />;
-  return <TraineeDetail traineeId={traineeId} week={week} {...data} />;
+  return (
+    <div className="space-y-10">
+      <Link
+        href={`/coach/trainees/${traineeId}/progress`}
+        className="inline-flex min-h-11 items-center font-semibold text-primary underline underline-offset-4"
+      >
+        התקדמות שבועית
+      </Link>
+      <TraineeDetail traineeId={traineeId} week={week} {...data} />
+    </div>
+  );
 }

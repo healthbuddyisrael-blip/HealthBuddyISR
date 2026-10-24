@@ -25,8 +25,8 @@ export function TraineeList({
             <h2 className="mb-4 text-lg font-bold">{trainee.full_name}</h2>
             {pilotIds.includes(trainee.trainee_id) ? (
               <p>
-                דיווח יומי ושבועי בפיילוט · המשתתף והמאמן המשויך יכולים לדווח
-                ולתקן. פתיחת הדיווחים והיעד האישי.
+                דיווח יומי ושבועי בפיילוט · המתאמן והסטודנט המלווה המשויך יכולים
+                לדווח ולתקן. פתיחת הדיווחים והיעד האישי.
               </p>
             ) : (
               <div className="flex items-center justify-between gap-4">

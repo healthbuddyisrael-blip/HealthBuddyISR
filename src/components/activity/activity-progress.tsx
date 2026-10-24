@@ -48,7 +48,7 @@ export function ActivityProgress({ activity }: { activity: ActivityData }) {
     >
       <h2 className="text-xl font-bold">התקדמות פעילות</h2>
       {!p ? (
-        <p>נתוני הפתיחה טרם הוגדרו על ידי המאמן.</p>
+        <p>נתוני הבסיס טרם הוגדרו על ידי הסטודנט המלווה.</p>
       ) : (
         <>
           <p className="text-sm">
@@ -72,7 +72,7 @@ export function ActivityProgress({ activity }: { activity: ActivityData }) {
           <div className="overflow-x-auto">
             <table className="w-full text-start text-sm">
               <caption className="sr-only">
-                השוואת פעילות מול נתוני הפתיחה
+                השוואת פעילות מול נתוני הבסיס
               </caption>
               <thead>
                 <tr>
@@ -121,7 +121,7 @@ export function ActivityProgress({ activity }: { activity: ActivityData }) {
             <p className="text-sm">ממוצע הצעדים חלקי בשל דיווחים חסרים.</p>
           )}
           <p className="text-sm text-muted-foreground">
-            נתוני פתיחה: {formatDate(p.baseline.baseline_period_start)} –{" "}
+            נתוני בסיס: {formatDate(p.baseline.baseline_period_start)} –{" "}
             {formatDate(p.baseline.baseline_period_end)}. מקור צעדים:{" "}
             {p.baseline.steps_source === "historical"
               ? "7 דיווחים היסטוריים"

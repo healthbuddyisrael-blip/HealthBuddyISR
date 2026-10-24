@@ -17,7 +17,7 @@ export default async function HomePage() {
       <h1 className="text-3xl font-bold leading-tight sm:text-5xl sm:leading-tight">
         מעקב צעדים פשוט
         <br />
-        למאמנים ולמתאמנים
+        לסטודנטים מלווים ולמתאמנים
       </h1>
       <p className="mt-6 text-lg leading-8 text-muted-foreground">
         ניהול יעדי צעדים ומעקב יומי במקום אחד.

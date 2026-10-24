@@ -55,6 +55,8 @@ export const checkinSchema = z.object({
   next_week_goal: z.string(),
   admin_attention_required: z.boolean(),
   admin_attention_reason: z.string(),
+  conversation_status: z.enum(["held", "not_held"]).nullable().optional(),
+  not_held_reason: z.string().optional(),
   created_at: z.string(),
   updated_at: z.string(),
 });

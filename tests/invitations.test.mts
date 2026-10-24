@@ -46,7 +46,7 @@ test("Hebrew RTL templates contain CTA and only intended email-safe content", ()
   const coach = renderToStaticMarkup(
     InvitationEmail({ ...delivery, role: "coach", initialTargetSteps: null }),
   );
-  assert.match(coach, /כמאמן/);
+  assert.match(coach, /כסטודנט מלווה/);
   assert.doesNotMatch(coach, /10,000|יעד הצעדים/);
 });
 

@@ -25,6 +25,10 @@ insert into public.step_targets(trainee_id,created_by,effective_from,target_step
 ('60000000-0000-4000-8000-000000000002','60000000-0000-4000-8000-000000000001',public.business_date(),10000),
 ('60000000-0000-4000-8000-000000000003','60000000-0000-4000-8000-000000000001',public.business_date(),8000);
 set constraints all immediate;
+-- Fixture baselines (20261022000200 requires one before any programme write).
+reset role;
+insert into public.activity_baselines(trainee_id,baseline_average_daily_steps,baseline_strength_sessions_per_week,baseline_cardio_sessions_per_week,baseline_period_start,baseline_period_end,program_start,program_end,steps_source)
+select id,3000,1,0,public.business_date()-7,public.business_date()-1,public.business_date(),public.business_date()+13,'manual' from public.profiles where role='trainee' and id::text like '60000000-0000-4000-8000%' on conflict do nothing;
 set local role authenticated;
 select set_config('request.jwt.claim.sub','60000000-0000-4000-8000-000000000003',true);
 select public.save_daily_steps(public.business_date(),999);

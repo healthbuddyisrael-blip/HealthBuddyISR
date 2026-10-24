@@ -194,6 +194,8 @@ try {
     "next-env.d.ts",
     "components.json",
     ".npmrc",
+    // Functions run next to the Supabase database (ap-southeast-2).
+    "vercel.json",
   ]) {
     if (existsSync(resolve(source, name)))
       cpSync(resolve(source, name), resolve(application, name), {

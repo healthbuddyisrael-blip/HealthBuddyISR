@@ -32,10 +32,18 @@ export function sql(database, query) {
       "postgres",
       "-d",
       database,
-      "-c",
-      query,
+      "-f",
+      "-",
     ],
-    { encoding: "utf8", windowsHide: true, stdio: ["ignore", "pipe", "pipe"] },
+    {
+      // Query on stdin and UTF-8 client encoding: Windows command-line
+      // arguments and the console codepage cannot carry Hebrew text.
+      input: query,
+      encoding: "utf8",
+      windowsHide: true,
+      stdio: ["pipe", "pipe", "pipe"],
+      env: { ...process.env, PGCLIENTENCODING: "UTF8" },
+    },
   ).trim();
 }
 export function sqlFile(database, path) {

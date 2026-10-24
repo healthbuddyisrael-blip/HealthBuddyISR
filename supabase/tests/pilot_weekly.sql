@@ -36,6 +36,10 @@ select pg_temp.expect_error($q$select public.set_pilot_enrollment('c0000000-0000
 select set_config('request.jwt.claim.sub','c0000000-0000-4000-8000-000000000001',true);
 select public.set_pilot_enrollment('c0000000-0000-4000-8000-000000000004','2026-10-04');
 select public.set_pilot_enrollment('c0000000-0000-4000-8000-000000000005','2026-10-04');
+-- Baseline prerequisite (20261022000200): saved by the admin through the authorized RPC.
+select public.create_activity_baseline('c0000000-0000-4000-8000-000000000004',public.business_date(),public.business_date()+13,3000,1,0);
+select public.create_activity_baseline('c0000000-0000-4000-8000-000000000005',public.business_date(),public.business_date()+13,3000,1,0);
+select public.create_activity_baseline('c0000000-0000-4000-8000-000000000006',public.business_date(),public.business_date()+13,3000,1,0);
 select pg_temp.assert_true((public.get_pilot_week_overview('2026-10-04')->'summary'->>'participants')::int=2,'admin sees both pilot participants');
 select pg_temp.assert_true((public.get_pilot_week_overview('2026-10-04')->'summary'->>'overdue')::int=0,'Sunday deadline has not elapsed');
 select set_config('request.jwt.claim.sub','c0000000-0000-4000-8000-000000000002',true);

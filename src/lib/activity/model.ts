@@ -6,9 +6,12 @@ export const baselineInputSchema = z
     traineeId: z.uuid(),
     programStart: dateSchema,
     programEnd: dateSchema,
-    manualSteps: z.number().min(0).max(2147483647).nullable(),
-    strength: z.number().min(0).max(7),
-    cardio: z.number().min(0).max(7),
+    // All three pre-program values are entered explicitly by the student
+    // companion. Zero is a genuine value; weekly sessions may be fractional
+    // averages (0–7), as in the existing baseline semantics.
+    manualSteps: z.number().finite().min(0).max(2147483647),
+    strength: z.number().finite().min(0).max(7),
+    cardio: z.number().finite().min(0).max(7),
   })
   .strict()
   .refine(
@@ -65,3 +68,12 @@ export function activityChange(baseline: number, current: number | null) {
         : ((current - baseline) * 100) / baseline,
   };
 }
+/**
+ * The database refuses student-companion writes for a trainee without a saved
+ * baseline with SQLSTATE PT428 (HTTP 428), see 20261022000200.
+ */
+export const BASELINE_REQUIRED_CODE = "PT428";
+export const baselineRequiredMessage =
+  "נתוני הבסיס של המתאמן עדיין לא הוגדרו. עד שהסטודנט המלווה או מנהל ישמרו אותם, לא ניתן להזין נתונים.";
+export const baselineRequired = (error?: { code?: string } | null) =>
+  error?.code === BASELINE_REQUIRED_CODE;

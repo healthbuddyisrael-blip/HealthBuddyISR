@@ -1,5 +1,11 @@
 "use server";
+import { screenshotPolicyError } from "@/lib/pilot/image";
+import {
+  baselineRequired,
+  baselineRequiredMessage,
+} from "@/lib/activity/model";
 import { reportingSchemaCompatible } from "@/lib/pilot/compatibility";
+import { missingEvidenceMessage } from "@/lib/weekly/model";
 import { randomUUID } from "node:crypto";
 import {
   dailyDateAllowed,
@@ -82,6 +88,9 @@ export async function savePilotReport(form: FormData) {
     } catch (e) {
       return { ok: false, message: (e as Error).message };
     }
+    // New uploads must be the compressed size the app produces.
+    const policy = screenshotPolicyError(bytes);
+    if (policy) return { ok: false, message: policy };
     if (form.get("evidenceConfirmed") !== "true")
       return {
         ok: false,
@@ -120,7 +129,9 @@ export async function savePilotReport(form: FormData) {
       message:
         saved.error.code === "PT409"
           ? "הדיווח השתנה. יש לרענן לפני שמירת תיקון."
-          : "לא הצלחנו לשמור. בדקו את הנתונים וההרשאה ונסו שוב.",
+          : baselineRequired(saved.error)
+            ? baselineRequiredMessage
+            : "לא הצלחנו לשמור. בדקו את הנתונים וההרשאה ונסו שוב.",
       conflict: saved.error.code === "PT409",
     };
   }
@@ -239,7 +250,8 @@ export async function savePilotDailyReport(form: FormData) {
     return { ok: false, message: "אפשר לדווח רק על יום שהגיע בתקופת ההרשמה." };
   if ((current.data?.revision ?? null) !== v.revision)
     return { ok: false, message: "הדיווח השתנה. יש לרענן לפני תיקון." };
-  let path = current.data?.screenshot_path ?? null;
+  // A missing screenshot never blocks a daily draft; null keeps current evidence.
+  let path: string | null = null;
   const file = form.get("screenshot");
   if (file instanceof File && file.size > 0) {
     let extension: string;
@@ -249,6 +261,9 @@ export async function savePilotDailyReport(form: FormData) {
         throw new Error("התמונה צריכה להיות עד 3MB.");
       bytes = new Uint8Array(await file.arrayBuffer());
       extension = imageExtension(bytes, file.type);
+      // New uploads must be the compressed size the app produces.
+      const policy = screenshotPolicyError(bytes);
+      if (policy) throw new Error(policy);
     } catch (e) {
       return { ok: false, message: (e as Error).message };
     }
@@ -267,8 +282,6 @@ export async function savePilotDailyReport(form: FormData) {
       return { ok: false, message: "העלאת התמונה נכשלה. הנתונים נשארו בטופס." };
     path = uploaded;
   }
-  if (!path)
-    return { ok: false, message: "נדרש צילום ממערכת מעקב בריאות ליום הנבחר." };
   const saved = await c.rpc("save_daily_report", {
     p_trainee_id: v.trainee_id,
     p_date: v.reporting_date,
@@ -284,10 +297,18 @@ export async function savePilotDailyReport(form: FormData) {
       message:
         saved.error.code === "PT409"
           ? "הדיווח השתנה. יש לרענן לפני תיקון."
-          : "השמירה נכשלה. בדקו את הנתונים ונסו שוב.",
+          : baselineRequired(saved.error)
+            ? baselineRequiredMessage
+            : "השמירה נכשלה. בדקו את הנתונים ונסו שוב.",
     };
   for (const p of ["/app", "/admin", "/coach"]) revalidatePath(p, "layout");
-  return { ok: true, message: "הדיווח נשמר. התמונה ממתינה לבדיקה מחדש." };
+  const evidence = path ?? current.data?.screenshot_path ?? null;
+  return {
+    ok: true,
+    message: evidence
+      ? "הדיווח נשמר. התמונה ממתינה לבדיקה מחדש."
+      : `הנתונים נשמרו. ${missingEvidenceMessage(v.reporting_date)} — אפשר להעלות אותו בהמשך.`,
+  };
 }
 export async function reviewDailyEvidence(input: unknown) {
   await requireRole("admin");
@@ -303,7 +324,12 @@ export async function reviewDailyEvidence(input: unknown) {
     p_reason: v.reason,
   });
   if (result.error)
-    return { ok: false, message: "הדיווח השתנה או שכבר נבדק. יש לרענן." };
+    return {
+      ok: false,
+      message: baselineRequired(result.error)
+        ? baselineRequiredMessage
+        : "הדיווח השתנה או שכבר נבדק. יש לרענן.",
+    };
   for (const p of ["/app", "/admin", "/coach"]) revalidatePath(p, "layout");
   return { ok: true, message: "החלטת האימות נשמרה לגרסה הנבחרת." };
 }

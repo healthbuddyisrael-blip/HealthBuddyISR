@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { AuthForm } from "@/components/shared/auth-form";
+import { GoogleIcon } from "@/components/shared/google-icon";
 import { passwordLogin, googleLogin } from "@/app/auth/actions";
 
 export function LoginForm() {
@@ -37,6 +38,7 @@ export function LoginForm() {
       <AuthForm
         action={googleLogin}
         submitLabel="המשך עם Google"
+        icon={<GoogleIcon />}
         variant="outline"
       />
     </div>
