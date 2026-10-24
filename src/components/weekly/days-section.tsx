@@ -21,6 +21,7 @@ import { DayMark } from "./day-strip";
 import { DayDetails } from "./day-details";
 import { EvidenceViewer } from "./evidence-viewer";
 import { compressScreenshot } from "@/lib/pilot/image";
+import { useHydrated } from "@/lib/use-hydrated";
 
 const stateTone = {
   complete: "success",
@@ -315,6 +316,7 @@ function DayEditor({
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState("");
+  const hydrated = useHydrated();
   const stepsRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (!autoFocus) return;
@@ -467,14 +469,14 @@ function DayEditor({
         </p>
       )}
       <div className="mt-4 flex flex-wrap gap-2">
-        <Button type="submit" value="next" disabled={pending}>
+        <Button type="submit" value="next" disabled={pending || !hydrated}>
           {pending ? "שומר…" : "שמירה ומעבר ליום הבא"}
         </Button>
         <Button
           type="submit"
           value="close"
           variant="outline"
-          disabled={pending}
+          disabled={pending || !hydrated}
         >
           שמירה
         </Button>

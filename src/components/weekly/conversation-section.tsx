@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { ChoiceGroup } from "@/components/ui/choice-group";
+import { useHydrated } from "@/lib/use-hydrated";
 import { formatDate } from "@/lib/steps/model";
 import {
   conversationWeek,
@@ -157,6 +158,7 @@ function ConversationForm({
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  const hydrated = useHydrated();
   const [error, setError] = useState("");
   const [status, setStatus] = useState<string>(
     record?.conversation_status ?? (record?.call_completed ? "held" : ""),
@@ -339,7 +341,7 @@ function ConversationForm({
         </p>
       )}
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={pending || !status}>
+        <Button type="submit" disabled={pending || !status || !hydrated}>
           {pending ? "שומר…" : "שמירת תיעוד השיחה"}
         </Button>
         {onCancel && (

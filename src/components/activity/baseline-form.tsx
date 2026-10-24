@@ -5,6 +5,7 @@ import { ClipboardList } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { useHydrated } from "@/lib/use-hydrated";
 
 type Field =
   "manualSteps" | "strength" | "cardio" | "programStart" | "programEnd";
@@ -68,6 +69,7 @@ export function BaselineForm({
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  const hydrated = useHydrated();
   const [message, setMessage] = useState("");
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
   return (
@@ -200,7 +202,12 @@ export function BaselineForm({
               אם במערכת כבר קיימים כל 7 דיווחי הצעדים מהשבוע שלפני תחילת
               התוכנית, יישמר הממוצע המדויק שלהם.
             </p>
-            <Button type="submit" size="lg" className="w-full sm:w-auto">
+            <Button
+              type="submit"
+              size="lg"
+              className="w-full sm:w-auto"
+              disabled={!hydrated}
+            >
               {pending ? "שומרים…" : "שמירת נתוני הבסיס"}
             </Button>
           </fieldset>
