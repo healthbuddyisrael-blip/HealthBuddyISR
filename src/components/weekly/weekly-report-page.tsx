@@ -38,6 +38,7 @@ export async function WeeklyReportPage({
       viewerId={data.viewerId}
       conversation={data.conversation}
       finalization={data.finalization}
+      resolutions={data.resolutions}
       basePath={basePath}
       backHref={backHref}
       progressHref={progressHref}

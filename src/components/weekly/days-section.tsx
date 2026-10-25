@@ -21,19 +21,25 @@ import { DayMark } from "./day-strip";
 import { DayDetails } from "./day-details";
 import { EvidenceViewer } from "./evidence-viewer";
 import { compressScreenshot } from "@/lib/pilot/image";
+import { formatDateTime } from "@/lib/weekly/model";
+import { ResolveAlert } from "./resolve-alert";
 import { useHydrated } from "@/lib/use-hydrated";
 
 const stateTone = {
   complete: "success",
   missing_evidence: "warning",
+  missing_evidence_approved: "neutral",
   not_reported: "neutral",
+  not_reported_approved: "neutral",
   not_required: "neutral",
   future: "neutral",
 } as const;
 const rowAccent: Record<DayState, string> = {
   complete: "border-s-success",
   missing_evidence: "border-s-warning",
+  missing_evidence_approved: "border-s-input",
   not_reported: "border-s-input/40",
+  not_reported_approved: "border-s-input",
   not_required: "border-s-transparent",
   future: "border-s-transparent",
 };
@@ -50,6 +56,7 @@ export function DaysSection({
   canEditDay,
   initialOpen,
   initialDetails,
+  today,
 }: {
   traineeId: string;
   days: DayStatus[];
@@ -60,12 +67,16 @@ export function DaysSection({
   canEditDay: (date: string) => boolean;
   initialOpen: string | null;
   initialDetails: string | null;
+  /** Business date; admins can approve gaps of past and current days. */
+  today?: string;
 }) {
   const [open, setOpen] = useState<string | null>(initialOpen);
   const [details, setDetails] = useState<string | null>(initialDetails);
   const [announce, setAnnounce] = useState("");
   // Focus moves into the editor only after a user action, never on page load.
   const [userOpened, setUserOpened] = useState(false);
+  // Bumped to reload an open editor with the latest revision on request.
+  const [epoch, setEpoch] = useState(0);
   // Values confirmed by the server are shown immediately; the page data
   // refreshes in the background and replaces them once it arrives.
   const [saved, setSaved] = useState<
@@ -252,14 +263,56 @@ export function DaysSection({
                   )}
                 </div>
               </div>
+              {d.approval && (
+                <p className="pb-1 ps-1 text-xs text-muted-foreground">
+                  {d.state === "not_reported_approved"
+                    ? "נתונים חסרים — אושר ע״י מנהל"
+                    : "צילום חסר — אושר ע״י מנהל"}{" "}
+                  · <bdi>{d.approval.resolved_by_name}</bdi> ·{" "}
+                  <span className="num">
+                    {formatDateTime(d.approval.resolved_at)}
+                  </span>
+                  {d.approval.reason && ` · ${d.approval.reason}`}
+                </p>
+              )}
+              {admin &&
+                today &&
+                d.date <= today &&
+                (d.state === "not_reported" ||
+                  d.state === "missing_evidence") && (
+                  <div className="flex pb-1.5">
+                    <ResolveAlert
+                      traineeId={traineeId}
+                      date={d.date}
+                      types={
+                        d.state === "not_reported"
+                          ? ["missing_steps", "missing_screenshot"]
+                          : ["missing_screenshot"]
+                      }
+                      label={
+                        d.state === "not_reported"
+                          ? "אישור חוסר צעדים וצילום"
+                          : "אישור חוסר צילום"
+                      }
+                      description={
+                        d.state === "not_reported"
+                          ? "היום יישאר ללא דיווח (לא ייספר כאפס צעדים), וההתראה תיסגר. הפעולה נשמרת עם שמך והשעה."
+                          : "הצעדים שדווחו יישארו ללא צילום ולא ייחשבו כמאומתים, וההתראה תיסגר. הפעולה נשמרת עם שמך והשעה."
+                      }
+                    />
+                  </div>
+                )}
               {editing && (
                 <DayEditor
-                  key={`${d.date}:${r?.revision ?? "new"}`}
+                  // Not keyed by revision: a live refresh must never discard
+                  // what the user is typing (see DayEditor's base revision).
+                  key={`${d.date}:${epoch}`}
                   traineeId={traineeId}
                   date={d.date}
                   report={r}
                   autoFocus={userOpened}
                   onCancel={() => setOpen(null)}
+                  onReload={() => setEpoch((n) => n + 1)}
                   onSaved={(message, next, values) => {
                     setSaved((current) => ({
                       ...current,
@@ -304,6 +357,7 @@ function DayEditor({
   report,
   autoFocus,
   onCancel,
+  onReload,
   onSaved,
 }: {
   traineeId: string;
@@ -311,9 +365,14 @@ function DayEditor({
   report?: DailyReport;
   autoFocus: boolean;
   onCancel: () => void;
+  onReload: () => void;
   onSaved: (message: string, next: boolean, values: SavedDay) => void;
 }) {
   const router = useRouter();
+  // The revision this edit started from. Saving against it keeps the
+  // server's stale-edit check meaningful when another session changes the day.
+  const [baseRevision] = useState(report?.revision ?? null);
+  const changedElsewhere = (report?.revision ?? null) !== baseRevision;
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState("");
   const hydrated = useHydrated();
@@ -346,7 +405,7 @@ function DayEditor({
         steps: Number(steps),
         strength_completed: strength === "true",
         aerobic_completed: aerobic === "true",
-        revision: report?.revision ?? null,
+        revision: baseRevision,
       }),
     );
     const file = form.get("screenshot");
@@ -394,6 +453,17 @@ function DayEditor({
         submit(new FormData(e.currentTarget), submitter?.value === "next");
       }}
     >
+      {changedElsewhere && (
+        <div
+          role="status"
+          className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-warning-soft p-2 text-sm text-warning-strong"
+        >
+          היום עודכן בינתיים על ידי משתמש אחר. הנתונים שהזנתם נשארו בטופס.
+          <Button type="button" size="sm" variant="outline" onClick={onReload}>
+            טעינת הגרסה העדכנית
+          </Button>
+        </div>
+      )}
       <fieldset disabled={pending} className="grid gap-4 sm:grid-cols-3">
         <legend className="sr-only">
           דיווח ליום {dayName(date)} {formatDayMonth(date)}

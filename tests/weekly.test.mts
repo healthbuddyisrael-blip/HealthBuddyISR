@@ -4,6 +4,7 @@ import "./tsx-loader.mts";
 import { createElement as h } from "react";
 import { renderWithRouter as render } from "./calendar-renderer.mts";
 import {
+  checkinReportingWeek,
   cohortSummary,
   conversationInputSchema,
   dayRef,
@@ -20,6 +21,7 @@ import {
   weekParam,
   weeklyStatus,
   type DayFact,
+  type Resolution,
   type StatusRow,
 } from "../src/lib/weekly/model.ts";
 import { weeklyWorkflowCompatible } from "../src/lib/pilot/compatibility.ts";
@@ -512,4 +514,155 @@ test("coach card answers who/what/next; admin table and summary render without o
   );
   assert.match(summary, /כיסוי ימי דיווח/);
   assert.match(summary, /2\/7 ימים דווחו/);
+});
+
+const approval = (
+  alert_type: Resolution["alert_type"],
+  occurrence_date: string,
+): Resolution => ({
+  alert_type,
+  occurrence_date,
+  resolved_by_name: "Admin",
+  resolved_at: "2026-10-18T10:00:00Z",
+  reason: "",
+});
+
+test("admin-approved gaps stay missing but are no longer actionable", () => {
+  const days = [fact("2026-10-11"), fact("2026-10-12", false, 4000)];
+  const open = weeklyStatus({ ...base, days, conversation: held });
+  assert.equal(open.primary, "awaiting_evidence");
+  assert.equal(open.attention, true);
+  const approved = weeklyStatus({
+    ...base,
+    days,
+    conversation: held,
+    resolutions: [
+      approval("missing_screenshot", "2026-10-12"),
+      approval("missing_steps", "2026-10-13"),
+      approval("missing_screenshot", "2026-10-13"),
+    ],
+  });
+  assert.deepEqual(approved.missingEvidence, []);
+  assert.deepEqual(approved.approvedEvidence, ["2026-10-12"]);
+  assert.equal(approved.days[1]!.state, "missing_evidence_approved");
+  assert.equal(approved.days[2]!.state, "not_reported_approved");
+  assert.equal(approved.days[3]!.state, "not_reported");
+  // Coverage and averages are unchanged: nothing is counted as zero.
+  assert.equal(approved.reported, 2);
+  assert.equal(approved.expected, 7);
+  assert.equal(approved.averageSteps, 4500);
+  assert.equal(approved.unreported.length, 5);
+  assert.equal(approved.openUnreported.length, 4);
+  assert.equal(approved.primary, "ready");
+  assert.equal(approved.attention, false);
+  assert.equal(approved.canFinalize, true);
+  // An administrative exception is never verified activity.
+  const closed = weeklyStatus({
+    ...base,
+    days: [
+      ...["11", "12", "13", "14", "15", "16"].map((d) => fact(`2026-10-${d}`)),
+      fact("2026-10-17", false),
+    ],
+    conversation: held,
+    finalization: {
+      revision: 1,
+      finalized_at: "2026-10-18T12:00:00Z",
+      finalized_by_name: "Coach",
+      reported_days: 7,
+      expected_days: 7,
+      conversation_status: "held",
+    },
+    resolutions: [approval("missing_screenshot", "2026-10-17")],
+  });
+  assert.equal(closed.primary, "closed_with_gaps");
+});
+
+test("resolved weekly alerts leave counts, filters and attention", () => {
+  const rows: StatusRow[] = [
+    {
+      trainee_id: id,
+      trainee_name: "Batya",
+      coach_id: null,
+      coach_name: "Adam",
+      starts_on: "2026-10-04",
+      ends_on: null,
+      days: [fact("2026-10-11")],
+      step_target: 8000,
+      conversation: { ...held, medical_issue: true },
+      finalization: null,
+      resolutions: [approval("medical_issue", week)],
+    },
+    {
+      trainee_id: "c0000000-0000-4000-8000-000000000005",
+      trainee_name: "Other",
+      coach_id: null,
+      coach_name: "Adam",
+      starts_on: "2026-10-04",
+      ends_on: null,
+      days: [fact("2026-10-11")],
+      step_target: 8000,
+      conversation: null,
+      finalization: null,
+      resolutions: [approval("missing_conversation", week)],
+    },
+  ];
+  const summary = cohortSummary(rows, week, today);
+  assert.equal(summary.medical, 0);
+  assert.equal(summary.awaitingConversation, 0);
+  assert.equal(summary.attention, 0);
+  const [first, second] = rows.map((r) => statusFor(r, week, today));
+  assert.equal(first!.medicalResolved, true);
+  assert.ok(
+    first!.flags.some((f) => f.key === "medical" && f.tone === "neutral"),
+  );
+  assert.equal(matchesFilter(first!, "medical"), false);
+  assert.equal(second!.primary, "gaps_approved");
+  assert.equal(second!.canFinalize, false);
+  assert.equal(matchesFilter(second!, "awaiting_conversation"), false);
+  // A different week's resolution does not suppress this week's alert.
+  const unrelated = statusFor(
+    { ...rows[0]!, resolutions: [approval("medical_issue", "2026-10-04")] },
+    week,
+    today,
+  );
+  assert.equal(unrelated.medical, true);
+  assert.equal(unrelated.attention, true);
+});
+
+test("check-in → reporting week mapping matches the database", () => {
+  // Structured conversation for week 10-18 is stored on the 10-25 check-in.
+  assert.equal(
+    checkinReportingWeek({
+      conversation_status: "held",
+      week_start: "2026-10-25",
+      call_date: "2026-10-25",
+    }),
+    "2026-10-18",
+  );
+  // Legacy call made on Saturday 10-17 documents week 10-11, not 10-04.
+  assert.equal(
+    checkinReportingWeek({
+      conversation_status: null,
+      week_start: "2026-10-11",
+      call_date: "2026-10-17",
+    }),
+    "2026-10-11",
+  );
+  // Legacy Monday record: the Israeli week of its call.
+  assert.equal(
+    checkinReportingWeek({
+      conversation_status: null,
+      week_start: "2026-09-28",
+      call_date: "2026-10-04",
+    }),
+    "2026-10-04",
+  );
+  assert.equal(
+    checkinReportingWeek({
+      conversation_status: null,
+      week_start: "2026-10-04",
+      call_date: null,
+    }),
+    "2026-10-04",
+  );
 });

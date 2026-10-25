@@ -14,6 +14,7 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Stat } from "@/components/ui/stat";
 import { EmptyState } from "@/components/ui/empty-state";
 import { DayStrip } from "@/components/weekly/day-strip";
+import { ResolveAlert } from "@/components/weekly/resolve-alert";
 import { cn } from "@/lib/utils";
 import { formatSteps } from "@/lib/steps/model";
 import {
@@ -100,7 +101,7 @@ export function AlertsPanel({
     <Card>
       <CardHeader
         title="דורש תשומת לב"
-        description="בעיות רפואיות ושיחות שלא התקיימו ב-8 השבועות האחרונים. גלוי למנהלים בלבד."
+        description="בעיות רפואיות ושיחות שלא התקיימו ב-8 השבועות האחרונים שטרם טופלו. גלוי למנהלים בלבד."
       />
       <CardBody>
         {alerts.length === 0 ? (
@@ -141,6 +142,17 @@ export function AlertsPanel({
                     לדיווח
                     <ArrowLeft className="size-4" aria-hidden="true" />
                   </Link>
+                  <ResolveAlert
+                    traineeId={a.trainee_id}
+                    date={a.reporting_week}
+                    types={[
+                      a.kind === "medical"
+                        ? "medical_issue"
+                        : "conversation_not_held",
+                    ]}
+                    label="סימון כמטופל"
+                    description="התיעוד נשמר; ההתראה תוסר מהרשימה הפעילה ולא תחזור עבור אותו שבוע."
+                  />
                 </div>
               </li>
             ))}

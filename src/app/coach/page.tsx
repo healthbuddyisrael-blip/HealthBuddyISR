@@ -44,6 +44,7 @@ const order: Record<PrimaryState, number> = {
   ready: 3,
   in_progress: 4,
   closed_with_gaps: 5,
+  gaps_approved: 5,
   completed: 6,
 };
 

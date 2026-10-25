@@ -1,4 +1,4 @@
-import { Check, Minus } from "lucide-react";
+import { Check, Minus, ShieldCheck } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   dayLetter,
@@ -12,7 +12,9 @@ import {
 const stateClass: Record<DayState, string> = {
   complete: "bg-success text-white border-success",
   missing_evidence: "bg-warning-soft text-warning-strong border-warning",
+  missing_evidence_approved: "bg-muted text-muted-foreground border-input",
   not_reported: "bg-card text-muted-foreground border-input/50",
+  not_reported_approved: "bg-muted text-muted-foreground border-input",
   not_required: "bg-muted text-muted-foreground/70 border-transparent",
   future: "bg-muted text-muted-foreground/60 border-dashed border-input/40",
 };
@@ -25,6 +27,11 @@ export function DayMark({ state }: { state: DayState }) {
         !
       </span>
     );
+  if (
+    state === "missing_evidence_approved" ||
+    state === "not_reported_approved"
+  )
+    return <ShieldCheck className="size-3.5" aria-hidden="true" />;
   return <Minus className="size-3.5" aria-hidden="true" />;
 }
 /** Seven compact Sunday→Saturday indicators; colour + symbol + accessible text. */
@@ -69,7 +76,12 @@ export function DayStrip({
   );
 }
 export function DayLegend({ className }: { className?: string }) {
-  const items: DayState[] = ["complete", "missing_evidence", "not_reported"];
+  const items: DayState[] = [
+    "complete",
+    "missing_evidence",
+    "not_reported",
+    "not_reported_approved",
+  ];
   return (
     <ul
       className={cn(

@@ -163,6 +163,10 @@ function ConversationForm({
   const [status, setStatus] = useState<string>(
     record?.conversation_status ?? (record?.call_completed ? "held" : ""),
   );
+  // Save against the revision the edit started from, so a concurrent change
+  // that arrives through a live refresh is reported (PT409), not overwritten.
+  const [baseRevision] = useState(record?.revision ?? null);
+  const changedElsewhere = (record?.revision ?? null) !== baseRevision;
   const first = conversationWeek(week);
   const last = addDays(first, 6) < today ? addDays(first, 6) : today;
   const submit = (form: FormData) => {
@@ -174,7 +178,7 @@ function ConversationForm({
     const base = {
       trainee_id: traineeId,
       reporting_week: week,
-      revision: record?.revision ?? null,
+      revision: baseRevision,
       note: value("note"),
     };
     const duration = value("duration");
@@ -223,6 +227,15 @@ function ConversationForm({
         submit(new FormData(e.currentTarget));
       }}
     >
+      {changedElsewhere && (
+        <p
+          role="status"
+          className="rounded-lg bg-warning-soft p-2 text-sm text-warning-strong"
+        >
+          התיעוד עודכן בינתיים במקום אחר. הנתונים שהזנתם נשארו בטופס; שמירה
+          תדרוש טעינה מחדש.
+        </p>
+      )}
       <fieldset disabled={pending} className="space-y-4">
         <legend className="sr-only">תיעוד השיחה השבועית</legend>
         <ChoiceGroup

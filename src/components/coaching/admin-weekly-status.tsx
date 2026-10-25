@@ -1,15 +1,16 @@
 import Link from "next/link";
 import { businessDate, formatDate } from "@/lib/steps/model";
-import { coachingWeekStart } from "@/lib/coaching/model";
+import { previousReportingWeek } from "@/lib/weekly/model";
 import { loadCoachingOverview } from "@/lib/coaching/server";
 import { CoachingSummary } from "./oversight-summary";
 
+/**
+ * Calls for the last reporting week — the same week, and the same documenting
+ * conversation record, as the weekly snapshot and the coach's report.
+ */
 export async function AdminWeeklyStatus() {
-  const data = await loadCoachingOverview(
-    coachingWeekStart(businessDate()),
-    "all",
-    1,
-  );
+  const week = previousReportingWeek(businessDate());
+  const data = await loadCoachingOverview(week, "all", 1);
   return (
     <section className="space-y-3" aria-label="מצב שיחות שבועיות">
       <h2 className="text-xl font-bold">מצב שיחות שבועיות</h2>
@@ -24,7 +25,7 @@ export async function AdminWeeklyStatus() {
         <p role="alert">נתוני השיחות השבועיות אינם זמינים כרגע.</p>
       )}
       <Link
-        href="/admin/coaching"
+        href={`/admin/coaching?week=${week}`}
         className="inline-flex min-h-12 items-center font-semibold underline"
       >
         כל המתאמנים, שיחות חסרות ומקרים לתשומת לב

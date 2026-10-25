@@ -3,20 +3,21 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentProfile } from "@/lib/auth/session";
 import { loadPilotDetail } from "@/lib/pilot/server";
-import { weeklyWorkflowCompatible } from "@/lib/pilot/compatibility";
+import { alertLifecycleCompatible } from "@/lib/pilot/compatibility";
 import { dailyOverviewSchema, type DailyOverview } from "@/lib/pilot/daily";
 import {
   alertSchema,
   conversationRecordSchema,
-  conversationWeek,
   finalizationFactSchema,
+  resolutionSchema,
   statusesSchema,
+  weekDates,
 } from "./model";
 
 async function compatible() {
   const c = await createClient();
   const version = await c.rpc("reporting_capabilities");
-  return !version.error && weeklyWorkflowCompatible(version.data);
+  return !version.error && alertLifecycleCompatible(version.data);
 }
 
 /** Weekly facts for every visible pilot trainee (coach: assigned; admin: all). */
@@ -66,16 +67,18 @@ export async function loadWeeklyReport(
   const profile = await getCurrentProfile();
   const role = profile?.role ?? "trainee";
   const c = await createClient();
-  const [conversation, finalization] = await Promise.all([
+  const dates = weekDates(week);
+  const [conversation, finalization, resolutions] = await Promise.all([
     role === "trainee"
       ? Promise.resolve({ data: null, error: null })
       : c
-          .from("weekly_coaching_checkins")
+          // Same reporting-week mapping as every admin/coach read path.
+          .from("reporting_week_conversations")
           .select(
             "id,coach_id,week_start,call_completed,call_date,conversation_status,conversation_method,duration_minutes,what_worked,difficulties,next_week_goal,general_status,agreements,medical_issue,additional_note,not_held_reason,revision,updated_at",
           )
           .eq("trainee_id", traineeId)
-          .eq("week_start", conversationWeek(week))
+          .eq("reporting_week", week)
           .maybeSingle(),
     c
       .from("weekly_report_finalizations")
@@ -85,19 +88,35 @@ export async function loadWeeklyReport(
       .eq("trainee_id", traineeId)
       .eq("week_start", week)
       .maybeSingle(),
+    // RLS: trainees receive only approvals of their own missing days.
+    c
+      .from("alert_resolutions")
+      .select("alert_type,occurrence_date,resolved_by_name,resolved_at,reason")
+      .eq("trainee_id", traineeId)
+      .gte("occurrence_date", dates[0]!)
+      .lte("occurrence_date", dates[6]!),
   ]);
-  if (conversation.error || finalization.error) return null;
+  if (conversation.error || finalization.error || resolutions.error)
+    return null;
   const record = conversationRecordSchema
     .nullable()
     .safeParse(conversation.data);
   const final = finalizationFactSchema.nullable().safeParse(finalization.data);
-  if (!record.success || !final.success) return null;
+  const approvals = resolutionSchema.array().safeParse(resolutions.data);
+  if (!record.success || !final.success || !approvals.success) return null;
   return {
     detail,
     role,
     viewerId: profile?.id ?? null,
     conversation: record.data,
     finalization: final.data,
+    // Weekly alert resolutions are keyed by the reporting-week Sunday.
+    resolutions: approvals.data.filter(
+      (r) =>
+        r.occurrence_date === week ||
+        r.alert_type === "missing_steps" ||
+        r.alert_type === "missing_screenshot",
+    ),
   };
 }
 export type WeeklyReportData = NonNullable<

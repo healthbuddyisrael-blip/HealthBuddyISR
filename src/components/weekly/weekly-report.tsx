@@ -26,7 +26,9 @@ import {
   type ConversationRecord,
   type DayFact,
   type FinalizationFact,
+  type Resolution,
 } from "@/lib/weekly/model";
+import { ResolveAlert } from "./resolve-alert";
 import { DayLegend, DayStrip } from "./day-strip";
 import { DaysSection } from "./days-section";
 import { BulkEvidence } from "./bulk-evidence";
@@ -54,6 +56,7 @@ export function WeeklyReport({
   viewerId,
   conversation,
   finalization,
+  resolutions = [],
   basePath,
   backHref,
   progressHref,
@@ -64,6 +67,8 @@ export function WeeklyReport({
   viewerId?: string | null;
   conversation: ConversationRecord | null;
   finalization: FinalizationFact | null;
+  /** Persisted admin approvals of this week's alerts (RLS-filtered by role). */
+  resolutions?: Resolution[];
   basePath: string;
   backHref?: string;
   /** Separate weekly-progress page for this trainee. */
@@ -108,6 +113,7 @@ export function WeeklyReport({
       : null,
     finalization,
     conversationVisible: role !== "trainee",
+    resolutions,
   });
   const summary = dailySummary(daily.reports, week);
   const editable = role !== "admin" && !detail.readOnly;
@@ -157,6 +163,7 @@ export function WeeklyReport({
             ready: ["סגירת הדיווח", "#finalize"],
             completed: null,
             closed_with_gaps: null,
+            gaps_approved: null,
           } as const
         )[status.primary]
       : role === "trainee" && editable && firstOpen
@@ -326,6 +333,7 @@ export function WeeklyReport({
             canEditDay={canEditDay}
             initialOpen={editable ? firstOpen : null}
             initialDetails={role === "admin" ? firstPending : null}
+            today={today}
           />
           <DayLegend className="px-4 pt-3 sm:px-5" />
         </CardBody>
@@ -371,20 +379,56 @@ export function WeeklyReport({
           />
           <CardBody>
             <ConversationSection
-              key={`${week}:${conversation?.revision ?? 0}`}
+              key={week}
               traineeId={detail.traineeId}
               week={week}
               today={today}
               record={conversation}
               canEdit={role === "coach" && status.ended && conversationOwned}
               lockedReason={
-                role === "coach" && !status.ended
-                  ? `את השיחה מתעדים אחרי סוף השבוע, החל מ-${formatDate(conversationWeek(week))}.`
-                  : !conversationOwned
-                    ? "השיחה תועדה על ידי סטודנט מלווה אחר ונשמרת לקריאה בלבד."
-                    : undefined
+                status.conversationApproved
+                  ? "השיחה לא תועדה — החוסר אושר ע״י מנהל."
+                  : role === "coach" && !status.ended
+                    ? `את השיחה מתעדים אחרי סוף השבוע, החל מ-${formatDate(conversationWeek(week))}.`
+                    : !conversationOwned
+                      ? "השיחה תועדה על ידי סטודנט מלווה אחר ונשמרת לקריאה בלבד."
+                      : undefined
               }
             />
+            {role === "admin" && (
+              <div className="mt-3 flex flex-wrap gap-2">
+                {status.ended &&
+                  status.conversation === "none" &&
+                  !status.conversationApproved && (
+                    <ResolveAlert
+                      traineeId={detail.traineeId}
+                      date={week}
+                      types={["missing_conversation"]}
+                      label="אישור חוסר שיחה"
+                      description="השיחה תישאר לא מתועדת ולא תיחשב כשיחה שהתקיימה; ההתראה תיסגר."
+                    />
+                  )}
+                {status.medical && (
+                  <ResolveAlert
+                    traineeId={detail.traineeId}
+                    date={week}
+                    types={["medical_issue"]}
+                    label="סימון הבעיה הרפואית כמטופלת"
+                    description="התיעוד הרפואי נשמר כפי שהוא; ההתראה האדומה תיסגר."
+                  />
+                )}
+                {status.conversation === "not_held" &&
+                  !status.notHeldResolved && (
+                    <ResolveAlert
+                      traineeId={detail.traineeId}
+                      date={week}
+                      types={["conversation_not_held"]}
+                      label="אישור שיחה שלא התקיימה"
+                      description="התיעוד נשמר; ההתראה תיסגר."
+                    />
+                  )}
+              </div>
+            )}
           </CardBody>
         </Card>
       )}

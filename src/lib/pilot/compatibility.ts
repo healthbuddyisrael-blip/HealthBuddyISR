@@ -19,3 +19,10 @@ export function weeklyWorkflowCompatible(value: unknown) {
       requiredWeeklyWorkflow
   );
 }
+/** Alert resolutions + reporting-week call mapping (migration 20261025000100). */
+export function alertLifecycleCompatible(value: unknown) {
+  return (
+    weeklyWorkflowCompatible(value) &&
+    (value as Record<string, unknown>).alert_lifecycle === 1
+  );
+}

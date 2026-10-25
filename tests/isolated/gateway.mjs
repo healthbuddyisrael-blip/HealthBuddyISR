@@ -86,12 +86,15 @@ export async function startGateway(database, directory, logins = null) {
     "activity_baselines",
     "weekly_report_finalizations",
     "weekly_report_finalization_events",
+    "reporting_week_conversations",
+    "alert_resolutions",
   ]);
   const functions = new Set([
     "reporting_capabilities",
     "set_daily_evidence",
     "save_weekly_conversation",
     "finalize_weekly_report",
+    "resolve_alerts",
     "get_weekly_report_statuses",
     "get_weekly_alerts",
     "get_weekly_coaching_overview",

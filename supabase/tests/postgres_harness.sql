@@ -40,3 +40,18 @@ create table storage.objects(id uuid primary key default gen_random_uuid(),bucke
 alter table storage.objects enable row level security;
 grant usage on schema storage to authenticated;
 grant select,insert,delete on storage.objects to authenticated;
+
+-- Local-only Realtime Broadcast harness: same shapes as Supabase's
+-- realtime.send / realtime.topic() / realtime.messages, so the migration's
+-- private-topic RLS policy and change-signal triggers run against real RLS.
+create schema realtime;
+create table realtime.messages(id bigserial primary key,topic text not null,extension text not null,
+  payload jsonb,event text,private boolean default false,inserted_at timestamptz not null default now());
+alter table realtime.messages enable row level security;
+create function realtime.topic() returns text language sql stable as $$ select nullif(current_setting('realtime.topic', true), '')::text $$;
+create function realtime.send(payload jsonb,event text,topic text,private boolean default true) returns void
+language plpgsql security definer set search_path = '' as $$
+begin insert into realtime.messages(topic,extension,payload,event,private) values(topic,'broadcast',payload,event,private); end $$;
+grant usage on schema realtime to authenticated;
+grant select on realtime.messages to authenticated;
+grant execute on function realtime.topic() to authenticated;

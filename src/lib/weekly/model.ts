@@ -123,6 +123,33 @@ export const finalizationFactSchema = z.object({
   conversation_status: z.enum(["held", "not_held"]),
 });
 export type FinalizationFact = z.infer<typeof finalizationFactSchema>;
+/** Persisted administrator resolution of one alert occurrence. */
+export const alertTypes = [
+  "missing_steps",
+  "missing_screenshot",
+  "missing_conversation",
+  "medical_issue",
+  "conversation_not_held",
+] as const;
+export type AlertType = (typeof alertTypes)[number];
+export const resolutionSchema = z.object({
+  alert_type: z.enum(alertTypes),
+  occurrence_date: dateSchema,
+  resolved_by_name: z.string(),
+  resolved_at: z.string(),
+  reason: z.string(),
+});
+export type Resolution = z.infer<typeof resolutionSchema>;
+export const resolvedBy = (
+  resolutions: Resolution[] | undefined,
+  type: AlertType,
+  date: string,
+) =>
+  resolutions?.find(
+    (r) => r.alert_type === type && r.occurrence_date === date,
+  ) ?? null;
+export const approvedLabel = "אושר ע״י מנהל";
+
 export const statusRowSchema = z.object({
   trainee_id: z.uuid(),
   trainee_name: z.string(),
@@ -134,6 +161,7 @@ export const statusRowSchema = z.object({
   step_target: z.number().nullable(),
   conversation: conversationFactSchema.nullable(),
   finalization: finalizationFactSchema.nullable(),
+  resolutions: z.array(resolutionSchema).optional(),
 });
 export type StatusRow = z.infer<typeof statusRowSchema>;
 export const statusesSchema = z.object({
@@ -150,12 +178,25 @@ export const alertSchema = z.object({
   not_held_reason: z.string(),
   call_date: dateSchema.nullable(),
   updated_at: z.string(),
+  checkin_id: z.uuid().optional(),
 });
 export type WeeklyAlert = z.infer<typeof alertSchema>;
 
 export type DayState =
-  "complete" | "missing_evidence" | "not_reported" | "not_required" | "future";
-export type DayStatus = { date: string; state: DayState; fact?: DayFact };
+  | "complete"
+  | "missing_evidence"
+  | "missing_evidence_approved"
+  | "not_reported"
+  | "not_reported_approved"
+  | "not_required"
+  | "future";
+export type DayStatus = {
+  date: string;
+  state: DayState;
+  fact?: DayFact;
+  /** Admin approval of this day's missing data (the data stays missing). */
+  approval?: Resolution;
+};
 export function inPeriod(
   date: string,
   startsOn: string,
@@ -169,25 +210,32 @@ export function dayStatuses(
   startsOn: string,
   endsOn: string | null,
   facts: DayFact[],
+  resolutions: Resolution[] = [],
 ): DayStatus[] {
   return weekDates(week).map((date) => {
     const fact = facts.find((f) => f.date === date);
-    if (fact)
-      return {
-        date,
-        fact,
-        state: fact.evidence ? "complete" : "missing_evidence",
-      };
+    if (fact) {
+      if (fact.evidence) return { date, fact, state: "complete" };
+      const approval = resolvedBy(resolutions, "missing_screenshot", date);
+      return approval
+        ? { date, fact, approval, state: "missing_evidence_approved" }
+        : { date, fact, state: "missing_evidence" };
+    }
     if (date > today) return { date, state: "future" };
     if (!inPeriod(date, startsOn, endsOn))
       return { date, state: "not_required" };
-    return { date, state: "not_reported" };
+    const approval = resolvedBy(resolutions, "missing_steps", date);
+    return approval
+      ? { date, approval, state: "not_reported_approved" }
+      : { date, state: "not_reported" };
   });
 }
 export const dayStateLabel: Record<DayState, string> = {
   complete: "דווח עם צילום",
   missing_evidence: "חסר צילום",
+  missing_evidence_approved: `חסר צילום — ${approvedLabel}`,
   not_reported: "לא דווח",
+  not_reported_approved: `חסר — ${approvedLabel}`,
   not_required: "לא נדרש",
   future: "טרם הגיע",
 };
@@ -213,7 +261,8 @@ export type PrimaryState =
   | "awaiting_conversation"
   | "ready"
   | "completed"
-  | "closed_with_gaps";
+  | "closed_with_gaps"
+  | "gaps_approved";
 export type Tone = "success" | "warning" | "neutral" | "info" | "critical";
 export const primaryLabel: Record<PrimaryState, string> = {
   in_progress: "שבוע בתהליך",
@@ -223,6 +272,7 @@ export const primaryLabel: Record<PrimaryState, string> = {
   ready: "מוכן לסגירה",
   completed: "הושלם",
   closed_with_gaps: "נסגר עם חוסרים",
+  gaps_approved: `חוסרים — ${approvedLabel}`,
 };
 export const primaryTone: Record<PrimaryState, Tone> = {
   in_progress: "info",
@@ -232,6 +282,7 @@ export const primaryTone: Record<PrimaryState, Tone> = {
   ready: "info",
   completed: "success",
   closed_with_gaps: "warning",
+  gaps_approved: "neutral",
 };
 export type Flag = { key: string; label: string; tone: Tone };
 
@@ -245,34 +296,59 @@ export type WeeklyInput = {
   finalization: FinalizationFact | null;
   /** Medical/not-held details are only loaded for coaches and admins. */
   conversationVisible?: boolean;
+  /** Persisted admin resolutions for this trainee/week. */
+  resolutions?: Resolution[];
 };
 export function weeklyStatus(input: WeeklyInput) {
   const { week, today, startsOn, endsOn } = input;
+  const resolutions = input.resolutions ?? [];
   const end = weekBounds(week).end;
   const ended = end < today;
-  const days = dayStatuses(week, today, startsOn, endsOn, input.days);
+  const days = dayStatuses(
+    week,
+    today,
+    startsOn,
+    endsOn,
+    input.days,
+    resolutions,
+  );
   const required = days.filter(
     (d) => d.date <= today && inPeriod(d.date, startsOn, endsOn),
   );
+  // Coverage counts only real reports: an approved gap stays unreported.
   const expected = required.length;
   const reported = required.filter((d) => d.fact).length;
   const reportedAll = days.filter((d) => d.fact);
   // Same scope as the server rule: reported days inside the reporting period.
+  // Only open (not admin-approved) gaps are actionable.
+  const inScope = (d: DayStatus) => inPeriod(d.date, startsOn, endsOn);
   const missingEvidence = reportedAll
-    .filter(
-      (d) =>
-        d.state === "missing_evidence" && inPeriod(d.date, startsOn, endsOn),
-    )
+    .filter((d) => d.state === "missing_evidence" && inScope(d))
     .map((d) => d.date);
+  const approvedEvidence = reportedAll
+    .filter((d) => d.state === "missing_evidence_approved" && inScope(d))
+    .map((d) => d.date);
+  // Finalization still acknowledges every unreported day (approved or not).
   const unreported = required.filter((d) => !d.fact).map((d) => d.date);
+  const openUnreported = required
+    .filter((d) => d.state === "not_reported")
+    .map((d) => d.date);
   const visible = input.conversationVisible !== false;
   const conversation = conversationState(input.conversation);
-  const medical = visible && input.conversation?.medical_issue === true;
+  const resolved = (type: AlertType) => !!resolvedBy(resolutions, type, week);
+  const conversationApproved =
+    ended && conversation === "none" && resolved("missing_conversation");
+  const medicalIssue = visible && input.conversation?.medical_issue === true;
+  const medicalResolved = medicalIssue && resolved("medical_issue");
+  const medical = medicalIssue && !medicalResolved;
+  const notHeldResolved =
+    conversation === "not_held" && resolved("conversation_not_held");
   const issues = missingEvidence.map(missingEvidenceMessage);
-  if (ended && visible && conversation === "none")
+  if (ended && visible && conversation === "none" && !conversationApproved)
     issues.push(missingConversationMessage);
   // Rule set (also enforced server-side): a closed week has evidence for every
-  // reported day, a documented conversation and explicitly acknowledged gaps.
+  // reported day (or an admin-approved gap), a documented conversation and
+  // explicitly acknowledged unreported days.
   const valid =
     ended && missingEvidence.length === 0 && conversation !== "none";
   const finalization = input.finalization;
@@ -282,14 +358,26 @@ export function weeklyStatus(input: WeeklyInput) {
     finalized &&
     (input.days.some((d) => (d.updated_at ?? "") > finalizedAt) ||
       (input.conversation?.updated_at ?? "") > finalizedAt);
-  const full = reported === expected && conversation === "held";
+  // An administrative exception is never verified activity: not "completed".
+  const full =
+    reported === expected &&
+    conversation === "held" &&
+    approvedEvidence.length === 0;
   let primary: PrimaryState;
   if (!ended) primary = "in_progress";
   else if (finalized && valid)
     primary = full ? "completed" : "closed_with_gaps";
   else if (missingEvidence.length) primary = "awaiting_evidence";
-  else if (reported === 0 && conversation === "none" && !finalized)
+  else if (
+    reported === 0 &&
+    conversation === "none" &&
+    !finalized &&
+    openUnreported.length > 0 &&
+    !conversationApproved
+  )
     primary = "not_started";
+  else if (conversation === "none" && conversationApproved)
+    primary = "gaps_approved";
   else if (conversation === "none")
     primary = visible ? "awaiting_conversation" : "ready";
   else primary = "ready";
@@ -309,25 +397,50 @@ export function weeklyStatus(input: WeeklyInput) {
           : `חסרים ${missingEvidence.length} צילומים`,
       tone: "warning",
     });
+  const approvedDays =
+    approvedEvidence.length + (unreported.length - openUnreported.length);
+  if (approvedDays > 0)
+    flags.push({
+      key: "approved",
+      label:
+        approvedDays === 1
+          ? `יום חסר אחד — ${approvedLabel}`
+          : `${approvedDays} ימים חסרים — ${approvedLabel}`,
+      tone: "neutral",
+    });
   if (
     ended &&
     visible &&
     conversation === "none" &&
+    !conversationApproved &&
     primary !== "awaiting_conversation"
   )
     flags.push({ key: "conversation", label: "ממתין לשיחה", tone: "warning" });
   if (conversation === "not_held")
-    flags.push({ key: "not_held", label: "שיחה לא התקיימה", tone: "warning" });
-  if (medical)
-    flags.push({
-      key: "medical",
-      label: "כאב או בעיה רפואית",
-      tone: "critical",
-    });
+    flags.push(
+      notHeldResolved
+        ? {
+            key: "not_held",
+            label: `שיחה לא התקיימה — ${approvedLabel}`,
+            tone: "neutral",
+          }
+        : { key: "not_held", label: "שיחה לא התקיימה", tone: "warning" },
+    );
+  if (medicalIssue)
+    flags.push(
+      medicalResolved
+        ? {
+            key: "medical",
+            label: "כאב או בעיה רפואית — טופל ע״י מנהל",
+            tone: "neutral",
+          }
+        : { key: "medical", label: "כאב או בעיה רפואית", tone: "critical" },
+    );
   if (finalized && !valid)
     flags.push({ key: "reopen", label: "נדרשת סגירה מחדש", tone: "warning" });
   else if (finalized && modifiedAfter)
     flags.push({ key: "edited", label: "עודכן אחרי הסגירה", tone: "neutral" });
+  // Averages use reported days only; approved gaps are never counted as zero.
   const steps = reportedAll.map((d) => d.fact!.steps);
   return {
     ended,
@@ -335,9 +448,14 @@ export function weeklyStatus(input: WeeklyInput) {
     expected,
     reported,
     missingEvidence,
+    approvedEvidence,
     unreported,
+    openUnreported,
     conversation,
+    conversationApproved,
     medical,
+    medicalResolved,
+    notHeldResolved,
     issues,
     valid,
     finalized,
@@ -350,7 +468,7 @@ export function weeklyStatus(input: WeeklyInput) {
       ["awaiting_evidence", "awaiting_conversation", "not_started"].includes(
         primary,
       ) ||
-      conversation === "not_held" ||
+      (conversation === "not_held" && !notHeldResolved) ||
       medical ||
       (finalized && !valid),
     canFinalize: valid,
@@ -382,6 +500,7 @@ export function statusFor(row: StatusRow, week: string, today: string) {
     days: row.days,
     conversation: row.conversation,
     finalization: row.finalization,
+    resolutions: row.resolutions,
   });
 }
 
@@ -401,10 +520,13 @@ export function cohortSummary(rows: StatusRow[], week: string, today: string) {
     attention: statuses.filter((s) => s.attention).length,
     awaitingEvidence: statuses.filter((s) => s.missingEvidence.length > 0)
       .length,
-    awaitingConversation: ended.filter((s) => s.conversation === "none").length,
+    awaitingConversation: ended.filter(
+      (s) => s.conversation === "none" && !s.conversationApproved,
+    ).length,
     conversationsHeld: ended.filter((s) => s.conversation === "held").length,
-    conversationsNotHeld: statuses.filter((s) => s.conversation === "not_held")
-      .length,
+    conversationsNotHeld: statuses.filter(
+      (s) => s.conversation === "not_held" && !s.notHeldResolved,
+    ).length,
     conversationsExpected: ended.length,
     medical: statuses.filter((s) => s.medical).length,
     reportedDays: sum((s) => s.reported),
@@ -432,9 +554,9 @@ export function matchesFilter(s: WeeklyStatus, filter: StatusFilter) {
     case "awaiting_evidence":
       return s.missingEvidence.length > 0;
     case "awaiting_conversation":
-      return s.ended && s.conversation === "none";
+      return s.ended && s.conversation === "none" && !s.conversationApproved;
     case "not_held":
-      return s.conversation === "not_held";
+      return s.conversation === "not_held" && !s.notHeldResolved;
     case "medical":
       return s.medical;
     case "completed":
@@ -483,6 +605,28 @@ export const conversationInputSchema = z.discriminatedUnion("status", [
 export type ConversationInput = z.infer<typeof conversationInputSchema>;
 export const conversationWeek = (reportingWeek: string) =>
   adjacentWeek(reportingWeek, 1)!;
+/**
+ * Reporting week documented by a check-in (mirrors SQL
+ * private.checkin_reporting_week): structured conversations are stored on the
+ * following week; legacy calls document the week of their call date.
+ */
+export function checkinReportingWeek(c: {
+  conversation_status: string | null;
+  week_start: string;
+  call_date: string | null;
+}) {
+  return c.conversation_status
+    ? adjacentWeek(c.week_start, -1)!
+    : weekStart(c.call_date ?? c.week_start);
+}
+export const resolveInputSchema = z
+  .object({
+    trainee_id: z.uuid(),
+    occurrence_date: dateSchema,
+    alert_types: z.array(z.enum(alertTypes)).min(1).max(2),
+    reason: z.string().trim().max(500),
+  })
+  .strict();
 export const methodLabel = { phone: "טלפון", video: "וידאו", meeting: "פגישה" };
 
 export const finalizeInputSchema = z

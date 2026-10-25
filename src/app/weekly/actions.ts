@@ -12,7 +12,10 @@ import {
   requireRole,
 } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
-import { weeklyWorkflowCompatible } from "@/lib/pilot/compatibility";
+import {
+  alertLifecycleCompatible,
+  weeklyWorkflowCompatible,
+} from "@/lib/pilot/compatibility";
 import { dailyDateAllowed, dailyEvidenceBucket } from "@/lib/pilot/daily";
 import { imageExtension, screenshotLimit } from "@/lib/pilot/model";
 import { businessDate } from "@/lib/steps/model";
@@ -23,6 +26,7 @@ import {
   detachInputSchema,
   evidenceInputSchema,
   finalizeInputSchema,
+  resolveInputSchema,
 } from "@/lib/weekly/model";
 
 type Result = { ok: boolean; message: string; conflict?: boolean };
@@ -252,7 +256,9 @@ export async function saveWeeklyConversation(input: unknown): Promise<Result> {
             ? baselineRequiredMessage
             : error.code === "42501"
               ? "רק הסטודנט המלווה המשויך שתיעד את השיחה יכול לעדכן אותה."
-              : "לא הצלחנו לשמור את השיחה. בדקו את הפרטים ונסו שוב.",
+              : error.details === "legacy_call"
+                ? "לשבוע השיחה כבר קיים תיעוד שיחה קודם (מהטופס הישן), והוא שייך לשבוע אחר. לא ניתן לדרוס אותו; מנהל יכול לאשר את החוסר."
+                : "לא הצלחנו לשמור את השיחה. בדקו את הפרטים ונסו שוב.",
     };
   }
   refresh();
@@ -322,4 +328,39 @@ export async function dayEvidenceUrl(
   if (signed.error || !signed.data)
     return { ok: false, message: "לא הצלחנו לטעון את הצילום. נסו שוב." };
   return { ok: true, url: signed.data.signedUrl };
+}
+
+/**
+ * Administrator approval of a missing-data or weekly alert. The database
+ * stores one resolution per occurrence (idempotent) and never creates data.
+ */
+export async function resolveAlerts(input: unknown): Promise<Result> {
+  await requireRole("admin");
+  const parsed = resolveInputSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: "הבקשה אינה תקינה." };
+  const v = parsed.data;
+  const c = await createClient();
+  const version = await c.rpc("reporting_capabilities");
+  if (version.error || !alertLifecycleCompatible(version.data))
+    return { ok: false, message: "גרסת מסד הנתונים אינה תואמת." };
+  const { error } = await c.rpc("resolve_alerts", {
+    p_trainee_id: v.trainee_id,
+    p_occurrence_date: v.occurrence_date,
+    p_alert_types: v.alert_types,
+    p_reason: v.reason,
+  });
+  if (error) {
+    console.error("alert resolution failed", { code: error.code });
+    return {
+      ok: false,
+      message:
+        error.code === "42501"
+          ? "רק מנהל יכול לאשר חוסרים."
+          : error.code === "23514"
+            ? "המצב השתנה בינתיים (למשל הנתון כבר דווח). רעננו ובדקו שוב."
+            : "האישור לא נשמר. נסו שוב.",
+    };
+  }
+  refresh();
+  return { ok: true, message: "החוסר אושר ונשמר." };
 }
