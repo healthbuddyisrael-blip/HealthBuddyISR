@@ -13,7 +13,7 @@ import {
 } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import {
-  alertLifecycleCompatible,
+  alertCoverageCompatible,
   weeklyWorkflowCompatible,
 } from "@/lib/pilot/compatibility";
 import { dailyDateAllowed, dailyEvidenceBucket } from "@/lib/pilot/daily";
@@ -341,7 +341,7 @@ export async function resolveAlerts(input: unknown): Promise<Result> {
   const v = parsed.data;
   const c = await createClient();
   const version = await c.rpc("reporting_capabilities");
-  if (version.error || !alertLifecycleCompatible(version.data))
+  if (version.error || !alertCoverageCompatible(version.data))
     return { ok: false, message: "גרסת מסד הנתונים אינה תואמת." };
   const { error } = await c.rpc("resolve_alerts", {
     p_trainee_id: v.trainee_id,
@@ -355,12 +355,12 @@ export async function resolveAlerts(input: unknown): Promise<Result> {
       ok: false,
       message:
         error.code === "42501"
-          ? "רק מנהל יכול לאשר חוסרים."
+          ? "רק מנהל יכול לסמן התראות כמטופלות."
           : error.code === "23514"
             ? "המצב השתנה בינתיים (למשל הנתון כבר דווח). רעננו ובדקו שוב."
             : "האישור לא נשמר. נסו שוב.",
     };
   }
   refresh();
-  return { ok: true, message: "החוסר אושר ונשמר." };
+  return { ok: true, message: "ההתראה סומנה כמטופלת ונשמרה." };
 }

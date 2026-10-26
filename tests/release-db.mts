@@ -94,6 +94,7 @@ for (const suite of [
   "progress",
   "baseline_prerequisite",
   "alert_lifecycle",
+  "alert_coverage",
 ]) {
   sqlFile(`supabase/tests/${suite}.sql`);
 }
@@ -133,6 +134,7 @@ const concurrency = spawnSync(
     "--test",
     "tests/invitations-concurrency.test.mts",
     "tests/coach-concurrency.test.mts",
+    "tests/alert-concurrency.test.mts",
   ],
   {
     windowsHide: true,
@@ -163,6 +165,9 @@ for (const file of readdirSync("supabase/migrations")
   run(psql, [...rollbackArgs, "-f", `supabase/migrations/${file}`]);
 // Newest first. Each of these rollbacks is function/trigger/policy-only.
 rollbackFile(
+  "supabase/rollback/20261026000100_alert_coverage_optional_review_rollback.sql",
+);
+rollbackFile(
   "supabase/rollback/20261025000200_realtime_change_signals_rollback.sql",
 );
 rollbackFile("supabase/rollback/20261025000100_alert_lifecycle_rollback.sql");
@@ -186,5 +191,5 @@ rollbackFile(
 );
 rollbackFile("supabase/tests/weekly_workflow_rollback_after.sql");
 console.log(
-  "PASS fresh local migrations, fifteen SQL suites, three concurrency scenarios. Hosted Auth/PostgREST remain unverified.",
+  "PASS fresh local migrations, sixteen SQL suites, four concurrency scenarios. Hosted Auth/PostgREST remain unverified.",
 );

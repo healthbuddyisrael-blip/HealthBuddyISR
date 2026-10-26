@@ -114,7 +114,11 @@ export const oversightRowSchema = z.object({
   call_missing: z.boolean(),
   call_overdue: z.boolean(),
   prior_call_overdue: z.boolean(),
+  /** Reporting week of the overdue earlier call (resolvable occurrence). */
+  prior_overdue_week: dateSchema.nullable(),
+  call_resolved_by_admin: z.boolean(),
   missing_report_days: z.number().nonnegative(),
+  approved_missing_days: z.number().nonnegative(),
   needs_attention: z.boolean(),
 });
 export type OversightRow = z.infer<typeof oversightRowSchema>;
@@ -126,6 +130,8 @@ export const overviewSchema = z.object({
     active_trainees: z.number(),
     calls_completed: z.number(),
     calls_missing: z.number(),
+    /** Missing calls an admin has not resolved (the actionable count). */
+    calls_missing_open: z.number(),
     attention_cases: z.number(),
     compliance_percentage: z.number().nullable(),
   }),

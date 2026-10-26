@@ -35,6 +35,7 @@ import {
 } from "@/lib/weekly/model";
 import { loadDailyOverviewRows, loadWeeklyStatuses } from "@/lib/weekly/server";
 import { baselineStatus } from "@/lib/activity/server";
+import { loadReviewPolicy } from "@/lib/pilot/server";
 
 // Most urgent first: what the coach should act on today.
 const order: Record<PrimaryState, number> = {
@@ -62,10 +63,11 @@ export default async function CoachPage({
   const { page, search } = coachQuery(query);
   const today = businessDate();
   const week = weekParam(query.week, today);
-  const [data, statuses, extras] = await Promise.all([
+  const [data, statuses, extras, reviewRequired] = await Promise.all([
     loadCoachDashboard(page, search),
     loadWeeklyStatuses(week),
     loadDailyOverviewRows(week),
+    loadReviewPolicy(),
   ]);
   const href = (target: string) =>
     `/coach?${new URLSearchParams({ week: target, ...(search ? { q: search } : {}) })}`;
@@ -231,6 +233,7 @@ export default async function CoachPage({
                             (e) => e.trainee_id === row.trainee_id,
                           )}
                           baselineMissing={missing(row.trainee_id)}
+                          reviewRequired={reviewRequired}
                         />
                       </li>
                     ))}

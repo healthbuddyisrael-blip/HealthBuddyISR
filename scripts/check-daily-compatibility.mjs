@@ -44,6 +44,7 @@ const pending = [
   // Alert lifecycle + Realtime signals (docs/ALERT_LIFECYCLE_AND_REALTIME.md).
   "20261025000100_alert_lifecycle.sql",
   "20261025000200_realtime_change_signals.sql",
+  "20261026000100_alert_coverage_optional_review.sql",
 ];
 assert.deepEqual(
   readdirSync("supabase/migrations")

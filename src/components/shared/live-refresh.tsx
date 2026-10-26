@@ -7,6 +7,11 @@ import { createClient } from "@/lib/supabase/client";
 const debounceMs = 400;
 /** Only while the channel is down: re-read authoritative data at this pace. */
 const fallbackMs = 60_000;
+/**
+ * Even while the channel reports healthy, a visible page re-reads at this
+ * pace: a single lost broadcast can never leave it stale for longer.
+ */
+const safetyMs = 120_000;
 /** Returning to a tab hidden at least this long re-reads the page. */
 const staleAfterHiddenMs = 5_000;
 
@@ -16,8 +21,9 @@ const staleAfterHiddenMs = 5_000;
  * 20261025000200) and re-renders the current route's server data with
  * router.refresh() — the same mechanism used after the user's own saves — so
  * every count, status and alert is re-derived from the database. Missed events
- * are recovered by refreshing after a reconnect, on network recovery and when
- * the tab returns to the foreground. One channel per tab; no row data is sent.
+ * are recovered by refreshing after a reconnect, on network recovery, when the
+ * tab returns to the foreground and by a slow periodic re-read of visible
+ * pages (safetyMs). One channel per tab; no row data is sent.
  */
 export function LiveRefresh({ topic }: { topic: string }) {
   const router = useRouter();
@@ -34,6 +40,7 @@ export function LiveRefresh({ topic }: { topic: string }) {
     let hiddenAt = 0;
     let subscribedOnce = false;
     let healthy = false;
+    let lastRefresh = Date.now();
     let channel: ReturnType<typeof supabase.channel> | undefined;
     const refresh = () => {
       if (disposed) return;
@@ -42,6 +49,7 @@ export function LiveRefresh({ topic }: { topic: string }) {
         return;
       }
       staleWhileHidden = false;
+      lastRefresh = Date.now();
       routerRef.current.refresh();
     };
     const schedule = (delay = debounceMs) => {
@@ -79,7 +87,7 @@ export function LiveRefresh({ topic }: { topic: string }) {
         });
     })();
     const fallback = setInterval(() => {
-      if (!healthy) refresh();
+      if (!healthy || Date.now() - lastRefresh >= safetyMs) refresh();
     }, fallbackMs);
     const onVisibility = () => {
       if (document.visibilityState === "hidden") {

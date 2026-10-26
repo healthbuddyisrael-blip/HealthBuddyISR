@@ -38,6 +38,7 @@ export function TraineeWeekCard({
   week,
   extra,
   baselineMissing = false,
+  reviewRequired = false,
 }: {
   row: StatusRow;
   status: WeeklyStatus;
@@ -45,6 +46,8 @@ export function TraineeWeekCard({
   extra?: Extra;
   /** The trainee has no saved baseline yet: onboarding comes first. */
   baselineMissing?: boolean;
+  /** Manual screenshot verification policy (default off). */
+  reviewRequired?: boolean;
 }) {
   const ConversationIcon = conversationIcon[status.conversation];
   const flags = status.flags.filter((f) => f.key !== "coverage");
@@ -143,7 +146,7 @@ export function TraineeWeekCard({
             <ArrowLeft aria-hidden="true" />
           </Link>
         </Button>
-        {extra && <CardDetails extra={extra} />}
+        {extra && <CardDetails extra={extra} reviewRequired={reviewRequired} />}
       </div>
     </Card>
   );
@@ -159,7 +162,13 @@ function BaselineNeeded() {
 }
 
 /** Secondary statistics, relocated from the old text-heavy card. */
-function CardDetails({ extra: p }: { extra: Extra }) {
+function CardDetails({
+  extra: p,
+  reviewRequired,
+}: {
+  extra: Extra;
+  reviewRequired: boolean;
+}) {
   return (
     <details className="group w-full text-sm [&[open]>summary]:mb-2">
       <summary className="text-[13px] font-medium text-muted-foreground hover:text-foreground">
@@ -188,7 +197,13 @@ function CardDetails({ extra: p }: { extra: Extra }) {
             ? `${p.step_change > 0 ? "+" : ""}${formatSteps(Math.round(p.step_change))}`
             : "דרושים שני שבועות מלאים"}
         </Row>
-        <Row label="צילומים: ממתינים / אומתו / נדחו">
+        <Row
+          label={
+            reviewRequired
+              ? "צילומים: ממתינים / אומתו / נדחו"
+              : "צילומים: לא נבדקו ידנית / אומתו / נדחו"
+          }
+        >
           {p.pending ?? 0} / {p.verified ?? 0} / {p.rejected ?? 0}
         </Row>
         <Row label="דיווחי מתאמן / סטודנט מלווה">

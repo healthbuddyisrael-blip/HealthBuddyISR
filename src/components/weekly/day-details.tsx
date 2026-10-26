@@ -11,12 +11,14 @@ import { formatDateTime } from "@/lib/weekly/model";
 
 const reviewText = {
   pending: "ממתין לאימות",
+  unreviewed: "צילום הועלה · לא נבדק ידנית",
   verified: "אומת",
   rejected: "נדחה",
   no_evidence: "ללא צילום",
 } as const;
 const reviewTone = {
   pending: "info",
+  unreviewed: "neutral",
   verified: "success",
   rejected: "warning",
   no_evidence: "neutral",
@@ -47,6 +49,43 @@ export function DayDetails({
   // Page-load links expire after two minutes; never show a broken image.
   const [expired, setExpired] = useState(false);
   const status = report.reviewStatus ?? "no_evidence";
+  const reviewForm = (
+    <form
+      className="space-y-2 rounded-lg border bg-card p-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const f = new FormData(e.currentTarget);
+        startTransition(async () => {
+          const { reviewDailyEvidence } = await import("@/app/pilot/actions");
+          const r = await reviewDailyEvidence({
+            report_id: report.id,
+            revision: report.revision,
+            status: f.get("decision"),
+            reason: String(f.get("reason") ?? ""),
+          });
+          setMessage(r.message);
+          setFailed(!r.ok);
+          if (r.ok) router.refresh();
+        });
+      }}
+    >
+      <p className="font-medium">בדיקת צילום (מנהל)</p>
+      <div className="grid gap-2 sm:grid-cols-[10rem_1fr_auto] sm:items-end">
+        <label>
+          <span className="field-label">החלטה</span>
+          <select name="decision" className="select-field">
+            <option value="verified">אימות</option>
+            <option value="rejected">דחייה</option>
+          </select>
+        </label>
+        <label>
+          <span className="field-label">הסבר (נדרש לדחייה)</span>
+          <Input name="reason" maxLength={500} />
+        </label>
+        <Button disabled={pending}>שמירה</Button>
+      </div>
+    </form>
+  );
   return (
     <div className="mt-3 grid gap-4 rounded-xl bg-muted/60 p-3 text-sm sm:p-4 md:grid-cols-[1fr_minmax(0,16rem)]">
       <div className="min-w-0 space-y-2">
@@ -78,44 +117,19 @@ export function DayDetails({
             </dd>
           </div>
         </dl>
-        {admin && report.screenshot_path && status === "pending" && (
-          <form
-            className="space-y-2 rounded-lg border bg-card p-3"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const f = new FormData(e.currentTarget);
-              startTransition(async () => {
-                const { reviewDailyEvidence } =
-                  await import("@/app/pilot/actions");
-                const r = await reviewDailyEvidence({
-                  report_id: report.id,
-                  revision: report.revision,
-                  status: f.get("decision"),
-                  reason: String(f.get("reason") ?? ""),
-                });
-                setMessage(r.message);
-                setFailed(!r.ok);
-                if (r.ok) router.refresh();
-              });
-            }}
-          >
-            <p className="font-medium">בדיקת צילום (מנהל)</p>
-            <div className="grid gap-2 sm:grid-cols-[10rem_1fr_auto] sm:items-end">
-              <label>
-                <span className="field-label">החלטה</span>
-                <select name="decision" className="select-field">
-                  <option value="verified">אימות</option>
-                  <option value="rejected">דחייה</option>
-                </select>
-              </label>
-              <label>
-                <span className="field-label">הסבר (נדרש לדחייה)</span>
-                <Input name="reason" maxLength={500} />
-              </label>
-              <Button disabled={pending}>שמירה</Button>
-            </div>
-          </form>
-        )}
+        {admin &&
+          report.screenshot_path &&
+          (status === "pending" ? (
+            reviewForm
+          ) : status === "unreviewed" ? (
+            // Verification is optional while the policy does not require it.
+            <details>
+              <summary className="font-medium text-primary">
+                בדיקה ידנית של הצילום (לא חובה)
+              </summary>
+              <div className="mt-2">{reviewForm}</div>
+            </details>
+          ) : null)}
         {message && (
           <p
             role={failed ? "alert" : "status"}

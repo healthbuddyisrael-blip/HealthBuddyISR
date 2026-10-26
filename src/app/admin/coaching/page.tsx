@@ -113,7 +113,7 @@ export default async function CoachingOverviewPage({
           </Button>
         ))}
       </nav>
-      <CoachingOversightTable trainees={data.trainees} />
+      <CoachingOversightTable trainees={data.trainees} today={today} />
       <Pagination
         previous={
           query.page > 1

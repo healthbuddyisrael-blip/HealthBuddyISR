@@ -53,7 +53,20 @@ export const dailyReportSchema = z
       aerobic_completed: cardio_workout_completed,
     };
   });
-export type ReviewStatus = "pending" | "verified" | "rejected" | "no_evidence";
+/**
+ * "pending" exists only while manual verification is required; otherwise an
+ * uploaded screenshot without a review is "unreviewed" (never "verified").
+ */
+export type ReviewStatus =
+  "pending" | "unreviewed" | "verified" | "rejected" | "no_evidence";
+export const reviewStatusFor = (
+  hasScreenshot: boolean,
+  review: "verified" | "rejected" | undefined,
+  reviewRequired: boolean,
+): ReviewStatus =>
+  !hasScreenshot
+    ? "no_evidence"
+    : (review ?? (reviewRequired ? "pending" : "unreviewed"));
 export type DailyReport = z.infer<typeof dailyReportSchema> & {
   screenshotUrl?: string | null;
   reviewStatus?: ReviewStatus;
@@ -85,6 +98,8 @@ export type DailyDetail = {
   target: number | null;
   admin?: boolean;
   goalTotal?: number | null;
+  /** Manual screenshot verification policy (daily_reporting_config). */
+  reviewRequired?: boolean;
 };
 export function reportingDays(week: string) {
   return Array.from({ length: 7 }, (_, i) =>
@@ -149,6 +164,7 @@ export type DailyOverview = {
   week_start: string;
   total: number;
   coachFilter?: string;
+  reviewRequired?: boolean;
   coaches: {
     coach_id: string;
     coach_name: string;

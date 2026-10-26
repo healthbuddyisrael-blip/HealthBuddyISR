@@ -7,7 +7,12 @@ export function CoachingSummary({
   const metrics = [
     ["מתאמנים פעילים", summary.active_trainees],
     ["שיחות הושלמו", summary.calls_completed],
-    ["שיחות חסרות", summary.calls_missing],
+    [
+      "שיחות חסרות",
+      summary.calls_missing === summary.calls_missing_open
+        ? summary.calls_missing_open
+        : `${summary.calls_missing_open} (+${summary.calls_missing - summary.calls_missing_open} אושרו)`,
+    ],
     ["מקרים לתשומת לב", summary.attention_cases],
     [
       "עמידה בדרישה",

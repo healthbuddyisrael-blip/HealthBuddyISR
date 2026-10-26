@@ -130,6 +130,7 @@ export const alertTypes = [
   "missing_conversation",
   "medical_issue",
   "conversation_not_held",
+  "coach_attention",
 ] as const;
 export type AlertType = (typeof alertTypes)[number];
 export const resolutionSchema = z.object({

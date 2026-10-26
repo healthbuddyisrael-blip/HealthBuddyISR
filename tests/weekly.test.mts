@@ -16,6 +16,7 @@ import {
   nextAction,
   planIssues,
   previousReportingWeek,
+  resolvedBy,
   statusFor,
   weekDates,
   weekParam,
@@ -665,4 +666,86 @@ test("check-in → reporting week mapping matches the database", () => {
     }),
     "2026-10-04",
   );
+});
+
+test("screenshot verification is optional by policy and never fakes a verification", async () => {
+  const { reviewStatusFor } = await import("../src/lib/pilot/daily.ts");
+  const { DayDetails } =
+    await import("../src/components/weekly/day-details.tsx");
+  const { evidenceReviewRequired, alertCoverageCompatible } =
+    await import("../src/lib/pilot/compatibility.ts");
+  // Missing screenshot stays distinct from uploaded-but-unreviewed.
+  assert.equal(reviewStatusFor(false, undefined, false), "no_evidence");
+  assert.equal(reviewStatusFor(true, undefined, false), "unreviewed");
+  assert.equal(reviewStatusFor(true, undefined, true), "pending");
+  // Historical decisions are shown as recorded under either policy.
+  assert.equal(reviewStatusFor(true, "verified", false), "verified");
+  assert.equal(reviewStatusFor(true, "rejected", false), "rejected");
+  const caps = {
+    version: 3,
+    manual_week_cutover: "2026-10-04",
+    weekly_workflow: 1,
+    alert_lifecycle: 1,
+    alert_coverage: 1,
+    evidence_review_required: false,
+  };
+  assert.equal(alertCoverageCompatible(caps), true);
+  assert.equal(evidenceReviewRequired(caps), false);
+  assert.equal(
+    evidenceReviewRequired({ ...caps, evidence_review_required: true }),
+    true,
+  );
+  assert.equal(
+    alertCoverageCompatible({ ...caps, alert_coverage: undefined }),
+    false,
+  );
+  const report = {
+    id: "b0000000-0000-4000-8000-000000000001",
+    trainee_id: "b0000000-0000-4000-8000-000000000002",
+    reporting_date: "2026-10-05",
+    steps: 5000,
+    strength_completed: true,
+    aerobic_completed: false,
+    screenshot_path: "x/y.png",
+    revision: 1,
+    created_at: "2026-10-05T10:00:00Z",
+    updated_at: "2026-10-05T10:00:00Z",
+  } as DailyReport;
+  const optional = render(
+    h(DayDetails, {
+      report: { ...report, reviewStatus: "unreviewed" },
+      audit: [],
+      admin: true,
+    }),
+  );
+  assert.match(optional, /לא נבדק ידנית/);
+  assert.doesNotMatch(optional, /ממתין לאימות|אומת/);
+  // The admin may still review, but only behind a collapsed optional control.
+  assert.match(
+    optional,
+    /<details[^>]*>[\s\S]*בדיקה ידנית של הצילום \(לא חובה\)/,
+  );
+  const required = render(
+    h(DayDetails, {
+      report: { ...report, reviewStatus: "pending" },
+      audit: [],
+      admin: true,
+    }),
+  );
+  assert.match(required, /ממתין לאימות/);
+  assert.doesNotMatch(required, /לא חובה/);
+});
+
+test("coach-attention resolutions are scoped to their reporting week", () => {
+  const r: Resolution = {
+    alert_type: "coach_attention",
+    occurrence_date: "2026-10-04",
+    resolved_by_name: "Admin",
+    resolved_at: "2026-10-12T08:00:00Z",
+    reason: "",
+  };
+  assert.equal(resolvedBy([r], "coach_attention", "2026-10-04")?.reason, "");
+  // A request on another week is a new occurrence and is still actionable.
+  assert.equal(resolvedBy([r], "coach_attention", "2026-10-11"), null);
+  assert.equal(resolvedBy([r], "missing_conversation", "2026-10-04"), null);
 });

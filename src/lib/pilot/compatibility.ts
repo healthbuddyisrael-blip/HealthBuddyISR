@@ -19,6 +19,19 @@ export function weeklyWorkflowCompatible(value: unknown) {
       requiredWeeklyWorkflow
   );
 }
+/** Coach-attention/no-coach resolutions + review policy (migration 20261026000100). */
+export function alertCoverageCompatible(value: unknown) {
+  return (
+    alertLifecycleCompatible(value) &&
+    (value as Record<string, unknown>).alert_coverage === 1 &&
+    typeof (value as Record<string, unknown>).evidence_review_required ===
+      "boolean"
+  );
+}
+/** Manual screenshot verification is configuration-controlled (default off). */
+export const evidenceReviewRequired = (value: unknown) =>
+  alertCoverageCompatible(value) &&
+  (value as Record<string, unknown>).evidence_review_required === true;
 /** Alert resolutions + reporting-week call mapping (migration 20261025000100). */
 export function alertLifecycleCompatible(value: unknown) {
   return (

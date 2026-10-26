@@ -9,8 +9,12 @@ import {
   dailyOverviewSchema,
   dailyAuditSchema,
   reportingDays,
+  reviewStatusFor,
 } from "./daily";
-import { reportingSchemaCompatible } from "./compatibility";
+import {
+  evidenceReviewRequired,
+  reportingSchemaCompatible,
+} from "./compatibility";
 import { loadCoachingHistory } from "@/lib/coaching/server";
 import {
   figuresSchema,
@@ -70,7 +74,11 @@ export async function loadPilotOverview(
   };
   return {
     ...(legacy?.success ? legacy.data : empty),
-    daily: { ...parsedDaily.data, coachFilter },
+    daily: {
+      ...parsedDaily.data,
+      coachFilter,
+      reviewRequired: evidenceReviewRequired(version.data),
+    },
     rolloutStartsOn: version.data.manual_week_cutover,
   };
 }
@@ -173,6 +181,7 @@ export async function loadPilotDetail(
       reviews.data.push(...result.data);
       if (result.data.length < 500) break;
     }
+  const reviewRequired = evidenceReviewRequired(version.data);
   const review = (id: string, revision: number) =>
     reviews.data?.find((r) => r.report_id === id && r.revision === revision);
   const paths = [
@@ -229,9 +238,11 @@ export async function loadPilotDetail(
         screenshotUrl: r.screenshot_path
           ? (urls.get(r.screenshot_path) ?? null)
           : null,
-        reviewStatus: r.screenshot_path
-          ? (review(r.id, r.revision)?.status ?? "pending")
-          : "no_evidence",
+        reviewStatus: reviewStatusFor(
+          !!r.screenshot_path,
+          review(r.id, r.revision)?.status,
+          reviewRequired,
+        ),
         target:
           targets.data?.find((t) => t.effective_from <= r.reporting_date)
             ?.target_steps ?? null,
@@ -240,14 +251,17 @@ export async function loadPilotDetail(
         ...r,
         screenshotUrl:
           (r.screenshot_path ? urls.get(r.screenshot_path) : null) ?? null,
-        reviewStatus: r.screenshot_path
-          ? (review(r.report_id, r.revision)?.status ?? "pending")
-          : "no_evidence",
+        reviewStatus: reviewStatusFor(
+          !!r.screenshot_path,
+          review(r.report_id, r.revision)?.status,
+          reviewRequired,
+        ),
         reason: review(r.report_id, r.revision)?.reason ?? "",
       })),
       target: targets.data?.[0]?.target_steps ?? null,
       previousAverage: null,
       admin: myProfile?.data?.role === "admin",
+      reviewRequired,
       goalTotal: (() => {
         const t = reportingDays(week)
           .filter(
@@ -266,4 +280,10 @@ export async function loadPilotDetail(
     },
     calls: calls ?? undefined,
   };
+}
+/** Manual screenshot verification policy for screens outside the detail view. */
+export async function loadReviewPolicy() {
+  const c = await createClient();
+  const version = await c.rpc("reporting_capabilities");
+  return !version.error && evidenceReviewRequired(version.data);
 }

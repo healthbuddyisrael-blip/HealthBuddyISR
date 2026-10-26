@@ -14,6 +14,7 @@ import { businessDate } from "../src/lib/steps/model.ts";
 import "./tsx-loader.mts";
 import { createElement as h } from "react";
 import { renderToStaticMarkup as render } from "react-dom/server";
+import { renderWithRouter } from "./calendar-renderer.mts";
 const { CallFields } =
   await import("../src/components/coaching/call-fields.tsx");
 const { CallHistory } =
@@ -167,6 +168,7 @@ test("admin compliance summary preserves zero numerator and empty denominator", 
         active_trainees: 0,
         calls_completed: 0,
         calls_missing: 0,
+        calls_missing_open: 0,
         attention_cases: 0,
         compliance_percentage: null,
       },
@@ -180,6 +182,7 @@ test("admin compliance summary preserves zero numerator and empty denominator", 
         active_trainees: 40,
         calls_completed: 34,
         calls_missing: 6,
+        calls_missing_open: 6,
         attention_cases: 6,
         compliance_percentage: 85,
       },
@@ -188,6 +191,21 @@ test("admin compliance summary preserves zero numerator and empty denominator", 
   assert.match(full, /85%/);
   assert.match(full, />34</);
   assert.match(full, />6</);
+  const resolved = render(
+    h(CoachingSummary, {
+      summary: {
+        active_trainees: 40,
+        calls_completed: 34,
+        calls_missing: 6,
+        calls_missing_open: 4,
+        attention_cases: 4,
+        compliance_percentage: 85,
+      },
+    }),
+  );
+  // Compliance stays fact-based; only the actionable count drops.
+  assert.match(resolved, /85%/);
+  assert.match(resolved, /4 \(\+2 אושרו\)/);
 });
 test("admin list surfaces goal, step target, missing calls, unassigned and explicit attention", () => {
   const row: OversightRow = {
@@ -208,10 +226,15 @@ test("admin list surfaces goal, step target, missing calls, unassigned and expli
     call_missing: true,
     call_overdue: true,
     prior_call_overdue: true,
+    prior_overdue_week: "2026-09-20",
+    call_resolved_by_admin: false,
     missing_report_days: 4,
+    approved_missing_days: 0,
     needs_attention: true,
   };
-  const markup = render(h(CoachingOversightTable, { trainees: [row] }));
+  const markup = renderWithRouter(
+    h(CoachingOversightTable, { trainees: [row], today: "2026-10-06" }),
+  );
   assert.match(markup, /6500 \+ strength/);
   assert.match(markup, /6,500/);
   assert.match(markup, /אין סטודנט מלווה משויך/);
@@ -219,6 +242,32 @@ test("admin list surfaces goal, step target, missing calls, unassigned and expli
   assert.match(markup, /Review schedule/);
   assert.match(markup, /href="\/admin\/coaching\/a0000000/);
   assert.doesNotMatch(markup, /<input|<form/);
+  // Every resolvable exception offers the admin action (missing call, earlier
+  // overdue call, coach attention).
+  assert.equal(markup.match(/סימון כמטופל/g)?.length, 3);
+  // Resolved occurrences: facts stay, warnings and actions disappear.
+  const resolved = renderWithRouter(
+    h(CoachingOversightTable, {
+      trainees: [
+        {
+          ...row,
+          coach_id: report.coach_id,
+          coach_name: "Coach",
+          call_resolved_by_admin: true,
+          prior_call_overdue: false,
+          prior_overdue_week: null,
+          attention_week: null,
+          attention_reason: null,
+          attention_checkin_id: null,
+          approved_missing_days: 3,
+          needs_attention: false,
+        },
+      ],
+      today: "2026-10-06",
+    }),
+  );
+  assert.match(resolved, /חסרה — אושר ע״י מנהל/);
+  assert.doesNotMatch(resolved, /באיחור|סימון כמטופל|ימי דיווח חסרים/);
 });
 test("recent call activity displays observations without manual activity entry or fabricated zeros", () => {
   const data: CoachingHistoryData = {

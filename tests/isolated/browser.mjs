@@ -323,13 +323,36 @@ export async function browserVerification({
     pass("Edge: trainee corrects coach-created report");
     await login(1);
     await go("/admin/pilot/" + ids[4] + "?reportWeek=" + dates.week);
+    // Verification is optional (policy off by default): nothing is pending, so
+    // no day opens by itself; the admin opens a day that has a screenshot.
     await wait(
-      "!!document.querySelector('select[name=decision]')",
-      "admin review",
+      "Array.from(document.querySelectorAll('[id^=day-]')).some(d=>d.innerText.includes('דווח עם צילום'))",
+      "admin day details",
+    );
+    await evaluate(
+      "Array.from(Array.from(document.querySelectorAll('[id^=day-]')).find(d=>d.innerText.includes('דווח עם צילום')).querySelectorAll('button')).find(b=>b.textContent.includes('פרטים')).click()",
+    );
+    // No pending label; the review control is collapsed and still works.
+    await wait(
+      "!!document.querySelector('select[name=decision]') && document.body.innerText.includes('לא נבדק ידנית')",
+      "admin optional review",
+    );
+    assert.equal(
+      await evaluate("document.body.innerText.includes('ממתין לאימות')"),
+      false,
+    );
+    assert.equal(
+      await evaluate(
+        "!!document.querySelector('select[name=decision]').closest('details:not([open])')",
+      ),
+      true,
     );
     assert.equal(
       await evaluate("!!document.querySelector('input[name=steps]')"),
       false,
+    );
+    await evaluate(
+      "document.querySelector('select[name=decision]').closest('details').open=true",
     );
     await evaluate(
       "document.querySelector('select[name=decision]').form.requestSubmit()",
@@ -354,13 +377,17 @@ export async function browserVerification({
       `Array.from(document.querySelectorAll('#day-${dates.week} button')).find(b=>b.textContent.includes('פרטים')).click()`,
     );
     await wait(
-      "document.body.innerText.includes('ממתין לאימות')",
+      "document.body.innerText.includes('לא נבדק ידנית')",
       "review status",
     );
-    assert.ok(
+    // The new revision is never shown as verified, and never as pending.
+    assert.equal(
       await evaluate("document.body.innerText.includes('ממתין לאימות')"),
+      false,
     );
-    pass("Edge: editing verified activity returns current evidence to pending");
+    pass(
+      "Edge: editing verified activity leaves the new revision unreviewed (not verified, not pending)",
+    );
     await login(3);
     await go("/coach/trainees/" + ids[3] + "?reportWeek=" + dates.today);
     await wait(

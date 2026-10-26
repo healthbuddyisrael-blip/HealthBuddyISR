@@ -3,7 +3,7 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentProfile } from "@/lib/auth/session";
 import { loadPilotDetail } from "@/lib/pilot/server";
-import { alertLifecycleCompatible } from "@/lib/pilot/compatibility";
+import { alertCoverageCompatible } from "@/lib/pilot/compatibility";
 import { dailyOverviewSchema, type DailyOverview } from "@/lib/pilot/daily";
 import {
   alertSchema,
@@ -17,7 +17,7 @@ import {
 async function compatible() {
   const c = await createClient();
   const version = await c.rpc("reporting_capabilities");
-  return !version.error && alertLifecycleCompatible(version.data);
+  return !version.error && alertCoverageCompatible(version.data);
 }
 
 /** Weekly facts for every visible pilot trainee (coach: assigned; admin: all). */

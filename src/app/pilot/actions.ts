@@ -4,7 +4,10 @@ import {
   baselineRequired,
   baselineRequiredMessage,
 } from "@/lib/activity/model";
-import { reportingSchemaCompatible } from "@/lib/pilot/compatibility";
+import {
+  evidenceReviewRequired,
+  reportingSchemaCompatible,
+} from "@/lib/pilot/compatibility";
 import { missingEvidenceMessage } from "@/lib/weekly/model";
 import { randomUUID } from "node:crypto";
 import {
@@ -306,7 +309,9 @@ export async function savePilotDailyReport(form: FormData) {
   return {
     ok: true,
     message: evidence
-      ? "הדיווח נשמר. התמונה ממתינה לבדיקה מחדש."
+      ? evidenceReviewRequired(version.data)
+        ? "הדיווח נשמר. התמונה ממתינה לבדיקה מחדש."
+        : "הדיווח והצילום נשמרו."
       : `הנתונים נשמרו. ${missingEvidenceMessage(v.reporting_date)} — אפשר להעלות אותו בהמשך.`,
   };
 }

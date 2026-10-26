@@ -154,7 +154,10 @@ export function DailyOverviewTable({
               מלווה: {p.coachEdits ?? 0}
             </p>
             <p>
-              ראיות ממתינות: {p.pending ?? 0} · אומתו: {p.verified ?? 0} · נדחו:{" "}
+              {data.reviewRequired
+                ? "ראיות ממתינות"
+                : "צילומים שלא נבדקו ידנית"}
+              : {p.pending ?? 0} · אומתו: {p.verified ?? 0} · נדחו:{" "}
               {p.rejected ?? 0} · ללא ראיה: {p.unknownEvidence ?? 0}
             </p>
             <p>

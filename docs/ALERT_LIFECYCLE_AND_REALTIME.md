@@ -1,5 +1,9 @@
 # Alert lifecycle, coach-call alignment and real-time sync
 
+> **Update (20261026000100, staging-verified 2026-10-25, NOT applied to
+> production):** universal alert resolution and optional screenshot
+> verification. See "Alert coverage and optional verification" below.
+
 **Status (October 25, 2026): verified locally and on managed staging. NOT applied
 to production.** Migrations `20261025000100_alert_lifecycle.sql` and
 `20261025000200_realtime_change_signals.sql`; staging deployment
@@ -92,7 +96,9 @@ is needed.
    server. There are no full-page reloads.
 4. Recovery: it refreshes after a re-subscribe, on `online`, and when a tab
    returns after ≥5 s hidden (or when a signal arrived while hidden). It polls
-   every 60 s only while the channel is down.
+   every 60 s while the channel is down. While it is healthy, a visible page
+   still re-reads when 120 s have passed since its last refresh (checked every
+   60 s), so a lost broadcast leaves a focused page stale for at most ~3 min.
 5. Open editors are no longer keyed by revision. They keep the user's input,
    save against the revision they started from (so the stale-edit check `PT409`
    still applies), and show a "changed elsewhere" notice.
@@ -135,10 +141,64 @@ is needed.
 ## Limitations
 
 - Resolutions cannot be revoked in the UI. A mistaken approval needs a DB fix.
-- Coach "attention" flags from legacy check-ins (`admin_attention_required`)
-  remain author-cleared, not admin-resolved.
 - Reporting week 10-04 for the production trainee (a draft only) will correctly
   show as an undocumented call until an admin approves the gap.
 - A change that has already been delivered can still be overwritten by a
   conflicting edit only through the existing `PT409` path: the user sees the
   conflict message.
+
+## Alert coverage and optional verification (20261026000100)
+
+### Audit of admin alert sources
+
+| Source (screen)                                          | Alert / highlight                      | Resolution (occurrence identity)                                                                  |
+| -------------------------------------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Weekly statuses (`/admin/pilot`, admin home, coach home) | day not reported                       | `missing_steps` (trainee, day)                                                                    |
+| same                                                     | reported day without screenshot        | `missing_screenshot` (trainee, day)                                                               |
+| same + `/admin/coaching`                                 | weekly conversation missing            | `missing_conversation` (trainee, reporting week)                                                  |
+| same + alerts panel                                      | medical issue / call not held          | `medical_issue`, `conversation_not_held` (trainee, reporting week)                                |
+| `/admin/coaching`                                        | earlier week's call overdue            | `missing_conversation` on that week (exposed as `prior_overdue_week`)                             |
+| `/admin/coaching`                                        | coach asked for admin attention        | **new** `coach_attention` (trainee, reporting week of the flagged check-in; source = check-in id) |
+| `/admin/coaching`                                        | ≥3 unreported days in the 7-day window | per day via `missing_steps` (link "טיפול לפי יום"); approved days no longer count                 |
+| `/admin/coaching`                                        | no coach assigned                      | none needed: every trainee has exactly one coach at commit (20261001000200), so it cannot occur   |
+| Day details / detailed data                              | "ממתין לאימות" screenshot review       | removed by the review policy (below), not an alert                                                |
+| "Step decline", "missing physical activity"              | —                                      | no such alerts exist; step change and workout counts are neutral metrics and stay unchanged       |
+
+Facts and alert state stay separate: `call_missing`, `call_overdue`,
+`call_completed`, compliance %, coverage and the check-in flag itself never
+change. The overview adds `call_resolved_by_admin`, `prior_overdue_week`,
+`approved_missing_days` and `summary.calls_missing_open` (actionable count; the
+card shows "4 (+2 אושרו)"). `needs_attention` (counter, ordering, filter)
+excludes resolved occurrences. A later distinct occurrence (another day or
+week, another flagged check-in) still alerts.
+
+### Optional screenshot verification
+
+`daily_reporting_config.evidence_review_required` (default **false**, exposed
+by `reporting_capabilities()`). While false, an uploaded screenshot without a
+review is `unreviewed` ("צילום הועלה · לא נבדק ידנית"), never `pending` and
+never `verified`. Nothing auto-opens for review, counters read "צילומים שלא
+נבדקו ידנית", and the save message no longer says "awaiting review". Admins can
+still review through a collapsed "בדיקה ידנית של הצילום (לא חובה)" control.
+Historical `daily_evidence_reviews` stay intact and are shown as recorded. A
+missing screenshot is unrelated: it still raises `missing_screenshot`.
+Re-enable with a reviewed DB change:
+`update public.daily_reporting_config set evidence_review_required=true;`
+
+### Verification
+
+- Local: 151 unit/render tests; `test:release:db` (24 migrations, 16 SQL suites
+  incl. `alert_coverage.sql`, 4 concurrency scenarios incl. five parallel admin
+  resolutions of one occurrence → one audit row, rollback rehearsal);
+  compatibility, lint, typecheck, build; isolated weekly/daily/progress E2E.
+- Staging: `tests/managed/alert-coverage-apply.mjs` (13-table fingerprint
+  unchanged), deployment `dpl_AiWVbTbo91nnjEWfiZPRkqoTQfwg`,
+  `tests/managed/alert-coverage-browser.mjs`, `tests/managed/alert-evidence-browser.mjs`.
+
+### Release / rollback
+
+Apply `20261026000100` before deploying the app (the app fails closed without
+`alert_coverage`). Rollback: redeploy the previous app, then run
+`supabase/rollback/20261026000100_alert_coverage_optional_review_rollback.sql`.
+It moves (never deletes) `coach_attention` resolutions to
+`private.alert_resolutions_rolled_back` so the previous app keeps loading.
