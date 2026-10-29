@@ -150,7 +150,25 @@ export function DaysSection({
                 editing && "bg-accent/40",
               )}
             >
-              <div className="grid grid-cols-[minmax(3.75rem,auto)_1fr_auto_auto] items-center gap-x-2 md:grid-cols-[minmax(8rem,1.3fr)_1fr_0.8fr_0.8fr_1.2fr_auto] md:gap-x-3">
+              {/* Clicking the row toggles its details, like the פרטים button
+                  (which stays the keyboard path); the row's own controls keep
+                  their action. */}
+              <div
+                className={cn(
+                  "grid grid-cols-[minmax(3.75rem,auto)_1fr_auto_auto] items-center gap-x-2 md:grid-cols-[minmax(8rem,1.3fr)_1fr_0.8fr_0.8fr_1.2fr_auto] md:gap-x-3",
+                  r && "cursor-pointer",
+                )}
+                onClick={(e) => {
+                  if (
+                    !r ||
+                    (e.target as HTMLElement).closest(
+                      "button,a,input,select,textarea,dialog,[role=dialog]",
+                    )
+                  )
+                    return;
+                  setDetails(details === d.date ? null : d.date);
+                }}
+              >
                 <div className="flex items-baseline gap-1.5">
                   <span className="font-semibold">
                     <span aria-hidden="true" className="md:hidden">
