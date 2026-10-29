@@ -5,7 +5,7 @@ import { adminWeekQuery } from "@/lib/admin/model";
 import { loadAdminTrainee } from "@/lib/admin/server";
 import { loadDashboard } from "@/lib/steps/server";
 import { businessDate } from "@/lib/steps/model";
-import { formatWeekRange } from "@/lib/weekly/model";
+import { formatWeekRange, weekParam } from "@/lib/weekly/model";
 import { weekHref } from "@/components/admin/analytics-controls";
 import { WeekNav } from "@/components/weekly/week-nav";
 import { Badge } from "@/components/ui/badge";
@@ -15,10 +15,8 @@ import { ActivityProgress } from "@/components/activity/activity-progress";
 import { BaselineOnboarding } from "@/components/activity/baseline-onboarding";
 import { baselineStatus } from "@/lib/activity/server";
 import LinkHistory from "@/components/coaching/trainee-call-history";
-import { pilotMembership, loadPilotDetail } from "@/lib/pilot/server";
-import { pilotWeek } from "@/lib/pilot/model";
-import { ReportWorkspace } from "@/components/pilot/report-workspace";
-import { historyPage } from "@/lib/coaching/model";
+import { pilotMembership } from "@/lib/pilot/server";
+import { WeeklyReportPage } from "@/components/weekly/weekly-report-page";
 import { DeletePerson } from "@/components/admin/delete-person";
 
 export default async function AdminTraineePage({
@@ -58,32 +56,23 @@ export default async function AdminTraineePage({
       (!member.ends_on || member.ends_on >= data.today)) ||
       search.reportWeek !== undefined)
   ) {
-    const pilot = await loadPilotDetail(
-      traineeId,
-      pilotWeek(search.reportWeek, data.today),
-      true,
-      historyPage(search.reportPage),
-    );
-    return pilot ? (
+    // Same weekly report as /admin/pilot (calls, approvals and day checks).
+    const reportWeek = weekParam(search.reportWeek, data.today);
+    return (
       <div className="space-y-10">
         {!(await baselineStatus([traineeId]))?.has(traineeId) && (
           <BaselineOnboarding traineeId={traineeId} audience="admin" />
         )}
-        <ReportWorkspace
-          key={pilot.week}
-          data={pilot}
+        <WeeklyReportPage
+          traineeId={traineeId}
+          week={reportWeek}
+          role="admin"
           basePath={`/admin/coaches/${coachId}/trainees/${traineeId}`}
+          backHref={`/admin/coaches/${coachId}`}
+          progressHref={`/admin/pilot/${traineeId}/progress`}
         />
-        <Link
-          href={`/admin/pilot/${traineeId}/progress`}
-          className="inline-flex min-h-11 items-center font-semibold text-primary underline underline-offset-4"
-        >
-          התקדמות שבועית
-        </Link>
         {remove}
       </div>
-    ) : (
-      <DataLoadError message="לא הצלחנו לטעון את דיווח הפיילוט." />
     );
   }
   const dashboard = await loadDashboard(traineeId, week, data.today);
