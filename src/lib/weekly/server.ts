@@ -115,7 +115,8 @@ export async function loadWeeklyReport(
       (r) =>
         r.occurrence_date === week ||
         r.alert_type === "missing_steps" ||
-        r.alert_type === "missing_screenshot",
+        r.alert_type === "missing_screenshot" ||
+        r.alert_type === "day_checked",
     ),
   };
 }

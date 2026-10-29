@@ -3,7 +3,7 @@
 // This is deliberately not an application module or a replacement for Supabase.
 import { createServer } from "node:http";
 import { randomBytes, createHmac, timingSafeEqual } from "node:crypto";
-import { mkdirSync, writeFileSync, readFileSync } from "node:fs";
+import { mkdirSync, writeFileSync, readFileSync, rmSync } from "node:fs";
 import { resolve, join } from "node:path";
 import { asUser, literal, sql, assertLocalDatabase } from "./database.mjs";
 
@@ -67,6 +67,13 @@ export async function startGateway(database, directory, logins = null) {
       return null;
     }
   };
+  // Service-role calls (account deletion cleanup) carry the local .env key.
+  const serviceKey = readFileSync(".env.local", "utf8").match(
+    /^SUPABASE_SERVICE_ROLE_KEY=(.+)$/m,
+  )?.[1];
+  const service = (request) =>
+    !!serviceKey &&
+    request.headers.authorization === "Bearer " + serviceKey.trim();
   const identifier = (s) => {
     if (!/^[a-z_][a-z_0-9]*$/i.test(s)) throw new Error("Invalid identifier");
     return '"' + s + '"';
@@ -95,6 +102,8 @@ export async function startGateway(database, directory, logins = null) {
     "save_weekly_conversation",
     "finalize_weekly_report",
     "resolve_alerts",
+    "set_day_checked",
+    "delete_person",
     "get_weekly_report_statuses",
     "get_weekly_alerts",
     "get_weekly_coaching_overview",
@@ -404,6 +413,37 @@ export async function startGateway(database, directory, logins = null) {
         mkdirSync(resolve(file, ".."), { recursive: true });
         writeFileSync(file, raw, { flag: "wx" });
         reply(200, { Key: bucket + "/" + object, Id: object });
+        return;
+      }
+      if (path.startsWith("/auth/v1/admin/users/") && req.method === "DELETE") {
+        if (!service(req))
+          throw Object.assign(new Error("Service role required"), {
+            status: 403,
+          });
+        const id = path.slice("/auth/v1/admin/users/".length);
+        sql(database, `delete from auth.users where id=${literal(id)}`);
+        const at = users.findIndex((u) => u.id === id);
+        if (at >= 0) users.splice(at, 1);
+        reply(200, {});
+        return;
+      }
+      if (path.startsWith("/storage/v1/object/") && req.method === "DELETE") {
+        if (!service(req))
+          throw Object.assign(new Error("Service role required"), {
+            status: 403,
+          });
+        const bucket = path.slice("/storage/v1/object/".length);
+        const removed = [];
+        for (const name of body().prefixes ?? []) {
+          const file = objectPath(bucket, name);
+          sql(
+            database,
+            `delete from storage.objects where bucket_id=${literal(bucket)} and name=${literal(name)}`,
+          );
+          rmSync(file, { force: true });
+          removed.push({ name, bucket_id: bucket });
+        }
+        reply(200, removed);
         return;
       }
       reply(404, { message: "Unsupported local endpoint" });

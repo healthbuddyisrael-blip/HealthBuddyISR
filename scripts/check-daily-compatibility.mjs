@@ -45,6 +45,10 @@ const pending = [
   "20261025000100_alert_lifecycle.sql",
   "20261025000200_realtime_change_signals.sql",
   "20261026000100_alert_coverage_optional_review.sql",
+  // Manual day check by an administrator.
+  "20261029000100_day_checked.sql",
+  // Permanent deletion of a coach (with trainees) or trainee by an administrator.
+  "20261029000200_delete_person.sql",
 ];
 assert.deepEqual(
   readdirSync("supabase/migrations")

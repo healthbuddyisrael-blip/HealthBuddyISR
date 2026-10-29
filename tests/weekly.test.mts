@@ -718,13 +718,10 @@ test("screenshot verification is optional by policy and never fakes a verificati
       admin: true,
     }),
   );
-  assert.match(optional, /לא נבדק ידנית/);
+  assert.match(optional, /צילום הועלה/);
   assert.doesNotMatch(optional, /ממתין לאימות|אומת/);
-  // The admin may still review, but only behind a collapsed optional control.
-  assert.match(
-    optional,
-    /<details[^>]*>[\s\S]*בדיקה ידנית של הצילום \(לא חובה\)/,
-  );
+  // The optional manual photo review is gone (the day check replaces it).
+  assert.doesNotMatch(optional, /בדיקה ידנית|name="decision"/);
   const required = render(
     h(DayDetails, {
       report: { ...report, reviewStatus: "pending" },
@@ -748,4 +745,34 @@ test("coach-attention resolutions are scoped to their reporting week", () => {
   // A request on another week is a new occurrence and is still actionable.
   assert.equal(resolvedBy([r], "coach_attention", "2026-10-11"), null);
   assert.equal(resolvedBy([r], "missing_conversation", "2026-10-04"), null);
+});
+
+test("an admin day check attaches to reported days and approves a missing photo", () => {
+  const by = (alert_type: Resolution["alert_type"], date: string) => ({
+    alert_type,
+    occurrence_date: date,
+    resolved_by_name: "Admin",
+    resolved_at: "2026-10-14T08:00:00Z",
+    reason: "",
+  });
+  const days = dayStatuses(
+    week,
+    today,
+    "2026-10-04",
+    null,
+    [fact("2026-10-11", true, 0), fact("2026-10-13", false, 0)],
+    [
+      by("day_checked", "2026-10-11"),
+      by("day_checked", "2026-10-13"),
+      by("missing_screenshot", "2026-10-13"),
+      by("day_checked", "2026-10-12"),
+    ],
+  );
+  assert.equal(days[0]!.state, "complete");
+  assert.equal(days[0]!.checked?.resolved_by_name, "Admin");
+  assert.equal(days[2]!.state, "missing_evidence_approved");
+  assert.ok(days[2]!.checked);
+  // A check never stands in for a missing report.
+  assert.equal(days[1]!.state, "not_reported");
+  assert.equal(days[1]!.checked, undefined);
 });

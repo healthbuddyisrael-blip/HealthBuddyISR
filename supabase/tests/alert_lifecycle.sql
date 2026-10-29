@@ -162,6 +162,63 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub','e8000000-0000-4000-8000-000000000002',true);
 select public.save_daily_report('e8000000-0000-4000-8000-000000000004','2026-10-22',2500,false,false,null,null);
 select pg_temp.assert_true((select count(*)=1 from public.daily_steps where date='2026-10-22'),'write succeeds when Realtime fails');
+-- Manual day check (20261029000100): admin-only, reported days only, idempotent;
+-- submitted with missing_screenshot it also approves the missing photo.
+select pg_temp.expect_error($q$select public.resolve_alerts('e8000000-0000-4000-8000-000000000004','2026-10-22',array['day_checked'],'')$q$,'42501');
+select set_config('request.jwt.claim.sub','e8000000-0000-4000-8000-000000000001',true);
+select pg_temp.assert_true((public.reporting_capabilities()->>'day_check')::int=1,'day check capability');
+select pg_temp.expect_error($q$select public.resolve_alerts('e8000000-0000-4000-8000-000000000004','2026-10-23',array['day_checked'],'')$q$,'23514');
+select pg_temp.assert_true((select jsonb_array_length(public.resolve_alerts('e8000000-0000-4000-8000-000000000004','2026-10-22',array['day_checked','missing_screenshot'],'OK'))=2),'check + photo approval');
+select pg_temp.assert_true((select jsonb_array_length(public.resolve_alerts('e8000000-0000-4000-8000-000000000004','2026-10-22',array['day_checked'],'again'))=1)
+  and (select reason='OK' and source_id is not null from public.alert_resolutions where alert_type='day_checked'),'day check idempotent, linked to the report');
+select set_config('request.jwt.claim.sub','e8000000-0000-4000-8000-000000000004',true);
+select pg_temp.assert_true((select count(*)=0 from public.alert_resolutions where alert_type='day_checked'),'trainee does not see day checks');
+select set_config('request.jwt.claim.sub','e8000000-0000-4000-8000-000000000002',true);
+select pg_temp.assert_true((select count(*)=1 from public.alert_resolutions where alert_type='day_checked'),'assigned coach sees the day check');
+select pg_temp.expect_error($q$select public.set_day_checked('e8000000-0000-4000-8000-000000000004','2026-10-22',false)$q$,'42501');
+-- Toggle: unchecking removes the check and its own photo approval only.
+select set_config('request.jwt.claim.sub','e8000000-0000-4000-8000-000000000001',true);
+select public.set_day_checked('e8000000-0000-4000-8000-000000000004','2026-10-22',false);
+select pg_temp.assert_true((select count(*)=0 from public.alert_resolutions where occurrence_date='2026-10-22'),'uncheck removes check and its photo approval');
+select public.set_day_checked('e8000000-0000-4000-8000-000000000004','2026-10-22',true);
+select pg_temp.assert_true((select count(*)=2 from public.alert_resolutions where occurrence_date='2026-10-22'),'re-check approves the photo again');
+select pg_temp.assert_true(public.set_day_checked('e8000000-0000-4000-8000-000000000004','2026-10-22',true),'repeat check is harmless');
+-- 10-21's photo approval predates its check, so unchecking keeps it.
+select public.set_day_checked('e8000000-0000-4000-8000-000000000004','2026-10-21',true);
+select public.set_day_checked('e8000000-0000-4000-8000-000000000004','2026-10-21',false);
+select pg_temp.assert_true((select count(*)=2 and bool_and(alert_type<>'day_checked') from public.alert_resolutions where occurrence_date='2026-10-21'),'earlier approvals survive uncheck');
+select pg_temp.expect_error($q$select public.set_day_checked('e8000000-0000-4000-8000-000000000004','2026-10-23',true)$q$,'23514');
+
+-- Permanent deletion (20261029000200): admin only; a coach takes their trainees.
+reset role;
+insert into storage.objects(bucket_id,name,owner_id,metadata) values
+  ('trainee-daily-evidence','e8000000-0000-4000-8000-000000000005/2026-10-19/00000000-0000-4000-8000-000000000001.png',null,'{}'),
+  ('trainee-daily-evidence','e8000000-0000-4000-8000-000000000004/2026-10-19/00000000-0000-4000-8000-000000000002.png',null,'{}');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','e8000000-0000-4000-8000-000000000002',true);
+select pg_temp.expect_error($q$select public.delete_person('e8000000-0000-4000-8000-000000000004')$q$,'42501');
+select set_config('request.jwt.claim.sub','e8000000-0000-4000-8000-000000000001',true);
+select pg_temp.expect_error($q$select public.delete_person('e8000000-0000-4000-8000-000000000001')$q$,'22023');
+select pg_temp.expect_error($q$select public.delete_person('e8000000-0000-4000-8000-0000000000ff')$q$,'P0002');
+create temp table deleted_coach as select public.delete_person('e8000000-0000-4000-8000-000000000003') r;
+select pg_temp.assert_true((select jsonb_array_length(r->'people')=2 and r->'files'=jsonb_build_array(jsonb_build_object('bucket','trainee-daily-evidence','name',
+  'e8000000-0000-4000-8000-000000000005/2026-10-19/00000000-0000-4000-8000-000000000001.png')) from deleted_coach),'coach delete returns coach, trainee and their files');
+reset role;
+select pg_temp.assert_true((select count(*)=0 from public.profiles where id::text ~ '[35]$' and id::text like 'e8%')
+  and not exists(select 1 from public.weekly_coaching_checkins where trainee_id::text like 'e8%5')
+  and not exists(select 1 from public.alert_resolutions where trainee_id::text like 'e8%5')
+  and not exists(select 1 from public.pilot_participants where trainee_id::text like 'e8%5')
+  and not exists(select 1 from public.coach_trainees where coach_id::text like 'e8%3'),'coach and trainee records erased');
+select pg_temp.assert_true((select count(*)>0 from public.daily_steps where trainee_id='e8000000-0000-4000-8000-000000000004')
+  and (select count(*)>0 from public.alert_resolutions where trainee_id='e8000000-0000-4000-8000-000000000004'),'other trainees untouched');
+set local role authenticated;
+select public.delete_person('e8000000-0000-4000-8000-000000000004');
+reset role;
+select pg_temp.assert_true(not exists(select 1 from public.profiles where id='e8000000-0000-4000-8000-000000000004')
+  and not exists(select 1 from public.daily_steps where trainee_id='e8000000-0000-4000-8000-000000000004')
+  and not exists(select 1 from public.daily_report_revisions where trainee_id='e8000000-0000-4000-8000-000000000004')
+  and not exists(select 1 from public.weekly_report_finalizations where trainee_id='e8000000-0000-4000-8000-000000000004')
+  and exists(select 1 from public.profiles where id='e8000000-0000-4000-8000-000000000002'),'trainee delete keeps the coach');
 reset role;
 select pg_temp.assert_true(not has_function_privilege('anon','public.resolve_alerts(uuid,date,text[],text)','execute')
   and not has_table_privilege('authenticated','public.alert_resolutions','insert')

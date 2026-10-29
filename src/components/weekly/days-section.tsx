@@ -1,7 +1,14 @@
 "use client";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Camera, Dumbbell, HeartPulse, Info, Pencil } from "lucide-react";
+import {
+  Camera,
+  CheckCheck,
+  Dumbbell,
+  HeartPulse,
+  Info,
+  Pencil,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -23,6 +30,7 @@ import { EvidenceViewer } from "./evidence-viewer";
 import { compressScreenshot } from "@/lib/pilot/image";
 import { formatDateTime } from "@/lib/weekly/model";
 import { ResolveAlert } from "./resolve-alert";
+import { DayCheck } from "./day-check";
 import { useHydrated } from "@/lib/use-hydrated";
 
 const stateTone = {
@@ -225,6 +233,14 @@ export function DaysSection({
                   </span>
                 </div>
                 <div className="flex justify-end gap-1">
+                  {/* Manual check of a reported day; also approves a missing photo. */}
+                  {admin && today && d.date <= today && d.fact && (
+                    <DayCheck
+                      traineeId={traineeId}
+                      date={d.date}
+                      checked={d.checked}
+                    />
+                  )}
                   {r?.screenshot_path && (
                     <EvidenceViewer traineeId={traineeId} date={d.date} />
                   )}
@@ -263,7 +279,7 @@ export function DaysSection({
                   )}
                 </div>
               </div>
-              {d.approval && (
+              {d.approval && !d.checked && (
                 <p className="pb-1 ps-1 text-xs text-muted-foreground">
                   {d.state === "not_reported_approved"
                     ? "נתונים חסרים — אושר ע״י מנהל"
@@ -275,30 +291,35 @@ export function DaysSection({
                   {d.approval.reason && ` · ${d.approval.reason}`}
                 </p>
               )}
+              {d.checked && !admin && (
+                <p className="flex items-center gap-1 pb-1 ps-1 text-xs text-muted-foreground">
+                  <CheckCheck
+                    className="size-3.5 text-success"
+                    aria-hidden="true"
+                  />
+                  <span>
+                    {d.state === "missing_evidence_approved"
+                      ? "נבדק ע״י מנהל (ללא צילום)"
+                      : "נבדק ע״י מנהל"}{" "}
+                    · <bdi>{d.checked.resolved_by_name}</bdi> ·{" "}
+                    <span className="num">
+                      {formatDateTime(d.checked.resolved_at)}
+                    </span>
+                    {d.checked.reason && ` · ${d.checked.reason}`}
+                  </span>
+                </p>
+              )}
               {admin &&
                 today &&
                 d.date <= today &&
-                (d.state === "not_reported" ||
-                  d.state === "missing_evidence") && (
+                d.state === "not_reported" && (
                   <div className="flex pb-1.5">
                     <ResolveAlert
                       traineeId={traineeId}
                       date={d.date}
-                      types={
-                        d.state === "not_reported"
-                          ? ["missing_steps", "missing_screenshot"]
-                          : ["missing_screenshot"]
-                      }
-                      label={
-                        d.state === "not_reported"
-                          ? "אישור חוסר צעדים וצילום"
-                          : "אישור חוסר צילום"
-                      }
-                      description={
-                        d.state === "not_reported"
-                          ? "היום יישאר ללא דיווח (לא ייספר כאפס צעדים), וההתראה תיסגר. הפעולה נשמרת עם שמך והשעה."
-                          : "הצעדים שדווחו יישארו ללא צילום ולא ייחשבו כמאומתים, וההתראה תיסגר. הפעולה נשמרת עם שמך והשעה."
-                      }
+                      types={["missing_steps", "missing_screenshot"]}
+                      label="אישור חוסר צעדים וצילום"
+                      description="היום יישאר ללא דיווח (לא ייספר כאפס צעדים), וההתראה תיסגר. הפעולה נשמרת עם שמך והשעה."
                     />
                   </div>
                 )}

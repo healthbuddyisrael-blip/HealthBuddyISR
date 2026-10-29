@@ -131,6 +131,7 @@ export const alertTypes = [
   "medical_issue",
   "conversation_not_held",
   "coach_attention",
+  "day_checked",
 ] as const;
 export type AlertType = (typeof alertTypes)[number];
 export const resolutionSchema = z.object({
@@ -197,6 +198,8 @@ export type DayStatus = {
   fact?: DayFact;
   /** Admin approval of this day's missing data (the data stays missing). */
   approval?: Resolution;
+  /** Admin's manual check that the reported day's data is in order. */
+  checked?: Resolution;
 };
 export function inPeriod(
   date: string,
@@ -216,11 +219,12 @@ export function dayStatuses(
   return weekDates(week).map((date) => {
     const fact = facts.find((f) => f.date === date);
     if (fact) {
-      if (fact.evidence) return { date, fact, state: "complete" };
+      const checked = resolvedBy(resolutions, "day_checked", date) ?? undefined;
+      if (fact.evidence) return { date, fact, checked, state: "complete" };
       const approval = resolvedBy(resolutions, "missing_screenshot", date);
       return approval
-        ? { date, fact, approval, state: "missing_evidence_approved" }
-        : { date, fact, state: "missing_evidence" };
+        ? { date, fact, approval, checked, state: "missing_evidence_approved" }
+        : { date, fact, checked, state: "missing_evidence" };
     }
     if (date > today) return { date, state: "future" };
     if (!inPeriod(date, startsOn, endsOn))

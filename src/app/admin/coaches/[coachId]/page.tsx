@@ -8,6 +8,7 @@ import {
 } from "@/components/admin/analytics-controls";
 import { TraineeAnalyticsList } from "@/components/admin/trainee-analytics-list";
 import { Badge } from "@/components/ui/badge";
+import { DeletePerson } from "@/components/admin/delete-person";
 import { WeekNav } from "@/components/weekly/week-nav";
 import { requireRole } from "@/lib/auth/session";
 import { adminWeekQuery } from "@/lib/admin/model";
@@ -114,6 +115,13 @@ export default async function CoachDetailsPage({
           </section>
         </>
       )}
+      <DeletePerson
+        personId={coachId}
+        name={data.coach.full_name}
+        kind="coach"
+        traineeCount={data.coach.trainee_count}
+        redirectTo="/admin"
+      />
     </div>
   );
 }

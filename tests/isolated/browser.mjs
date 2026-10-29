@@ -332,37 +332,25 @@ export async function browserVerification({
     await evaluate(
       "Array.from(Array.from(document.querySelectorAll('[id^=day-]')).find(d=>d.innerText.includes('דווח עם צילום')).querySelectorAll('button')).find(b=>b.textContent.includes('פרטים')).click()",
     );
-    // No pending label; the review control is collapsed and still works.
+    // No pending label and no manual photo review (the day check replaces it).
     await wait(
-      "!!document.querySelector('select[name=decision]') && document.body.innerText.includes('לא נבדק ידנית')",
-      "admin optional review",
+      "document.body.innerText.includes('צילום הועלה')",
+      "admin day details",
     );
     assert.equal(
       await evaluate("document.body.innerText.includes('ממתין לאימות')"),
       false,
     );
     assert.equal(
-      await evaluate(
-        "!!document.querySelector('select[name=decision]').closest('details:not([open])')",
-      ),
-      true,
+      await evaluate("!!document.querySelector('select[name=decision]')"),
+      false,
     );
     assert.equal(
       await evaluate("!!document.querySelector('input[name=steps]')"),
       false,
     );
-    await evaluate(
-      "document.querySelector('select[name=decision]').closest('details').open=true",
-    );
-    await evaluate(
-      "document.querySelector('select[name=decision]').form.requestSubmit()",
-    );
-    await wait(
-      "!document.querySelector('select[name=decision]')",
-      "evidence review",
-    );
-    await shot("admin-verified");
-    pass("Edge: admin reviews current revision; activity is read-only");
+    await shot("admin-day-details");
+    pass("Edge: admin has no optional photo review; activity is read-only");
     await go("/admin/pilot?reportWeek=" + dates.week);
     await wait(
       "document.body.innerText.includes('כיסוי ימי דיווח') && document.body.textContent.includes('אחריות לדיווח')",
@@ -377,7 +365,7 @@ export async function browserVerification({
       `Array.from(document.querySelectorAll('#day-${dates.week} button')).find(b=>b.textContent.includes('פרטים')).click()`,
     );
     await wait(
-      "document.body.innerText.includes('לא נבדק ידנית')",
+      "document.body.innerText.includes('צילום הועלה')",
       "review status",
     );
     // The new revision is never shown as verified, and never as pending.

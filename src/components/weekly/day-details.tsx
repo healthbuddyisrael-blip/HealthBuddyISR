@@ -11,7 +11,7 @@ import { formatDateTime } from "@/lib/weekly/model";
 
 const reviewText = {
   pending: "ממתין לאימות",
-  unreviewed: "צילום הועלה · לא נבדק ידנית",
+  unreviewed: "צילום הועלה",
   verified: "אומת",
   rejected: "נדחה",
   no_evidence: "ללא צילום",
@@ -119,17 +119,10 @@ export function DayDetails({
         </dl>
         {admin &&
           report.screenshot_path &&
-          (status === "pending" ? (
-            reviewForm
-          ) : status === "unreviewed" ? (
-            // Verification is optional while the policy does not require it.
-            <details>
-              <summary className="font-medium text-primary">
-                בדיקה ידנית של הצילום (לא חובה)
-              </summary>
-              <div className="mt-2">{reviewForm}</div>
-            </details>
-          ) : null)}
+          // Manual photo review only when the policy requires it; the
+          // day check (נבדק) replaces the optional review.
+          status === "pending" &&
+          reviewForm}
         {message && (
           <p
             role={failed ? "alert" : "status"}

@@ -110,7 +110,7 @@ try {
     `[...document.querySelectorAll('#day-${uploadDay} button')].find(b=>b.textContent.includes('פרטים')).click()`,
   );
   await admin.wait(
-    `document.querySelector('#day-${uploadDay}').innerText.includes('לא נבדק ידנית')`,
+    `document.querySelector('#day-${uploadDay}').innerText.includes('צילום הועלה')`,
     "unreviewed label",
   );
   assert.ok(

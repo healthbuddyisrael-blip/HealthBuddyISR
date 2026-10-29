@@ -141,6 +141,8 @@ is needed.
 ## Limitations
 
 - Resolutions cannot be revoked in the UI. A mistaken approval needs a DB fix.
+  Follow-up task (tracked separately, not part of the 2026-10-26 release):
+  admin-only reopen of a resolved alert, audited, restoring the occurrence.
 - Reporting week 10-04 for the production trainee (a draft only) will correctly
   show as an undocumented call until an admin approves the gap.
 - A change that has already been delivered can still be overwritten by a
@@ -202,3 +204,6 @@ Apply `20261026000100` before deploying the app (the app fails closed without
 `supabase/rollback/20261026000100_alert_coverage_optional_review_rollback.sql`.
 It moves (never deletes) `coach_attention` resolutions to
 `private.alert_resolutions_rolled_back` so the previous app keeps loading.
+
+Released to production 2026-10-26: commit `ea0f6f3`, deployment
+`dpl_4aW8GwGaGmEEaLXj6ShBR1HPT6GF`, 24 migrations.

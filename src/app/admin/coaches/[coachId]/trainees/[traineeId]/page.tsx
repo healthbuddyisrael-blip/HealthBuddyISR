@@ -19,6 +19,7 @@ import { pilotMembership, loadPilotDetail } from "@/lib/pilot/server";
 import { pilotWeek } from "@/lib/pilot/model";
 import { ReportWorkspace } from "@/components/pilot/report-workspace";
 import { historyPage } from "@/lib/coaching/model";
+import { DeletePerson } from "@/components/admin/delete-person";
 
 export default async function AdminTraineePage({
   params,
@@ -42,6 +43,14 @@ export default async function AdminTraineePage({
     return (
       <DataLoadError message="לא הצלחנו לטעון את נתוני המתאמן. נסו שוב." />
     );
+  const remove = (
+    <DeletePerson
+      personId={traineeId}
+      name={data.full_name}
+      kind="trainee"
+      redirectTo={`/admin/coaches/${coachId}`}
+    />
+  );
   const member = await pilotMembership(traineeId);
   if (
     member &&
@@ -71,6 +80,7 @@ export default async function AdminTraineePage({
         >
           התקדמות שבועית
         </Link>
+        {remove}
       </div>
     ) : (
       <DataLoadError message="לא הצלחנו לטעון את דיווח הפיילוט." />
@@ -127,6 +137,7 @@ export default async function AdminTraineePage({
         week={week}
         basePath={path}
       />
+      {remove}
     </div>
   );
 }

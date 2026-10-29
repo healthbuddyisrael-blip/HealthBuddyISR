@@ -164,6 +164,8 @@ for (const file of readdirSync("supabase/migrations")
   .sort())
   run(psql, [...rollbackArgs, "-f", `supabase/migrations/${file}`]);
 // Newest first. Each of these rollbacks is function/trigger/policy-only.
+rollbackFile("supabase/rollback/20261029000200_delete_person_rollback.sql");
+rollbackFile("supabase/rollback/20261029000100_day_checked_rollback.sql");
 rollbackFile(
   "supabase/rollback/20261026000100_alert_coverage_optional_review_rollback.sql",
 );

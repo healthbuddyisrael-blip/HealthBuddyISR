@@ -28,6 +28,14 @@ export function alertCoverageCompatible(value: unknown) {
       "boolean"
   );
 }
+/** Manual day check by an administrator (migration 20261029000100). */
+export const dayCheckCompatible = (value: unknown) =>
+  alertCoverageCompatible(value) &&
+  (value as Record<string, unknown>).day_check === 1;
+/** Permanent coach/trainee deletion (migration 20261029000200). */
+export const personDeleteCompatible = (value: unknown) =>
+  dayCheckCompatible(value) &&
+  (value as Record<string, unknown>).person_delete === 1;
 /** Manual screenshot verification is configuration-controlled (default off). */
 export const evidenceReviewRequired = (value: unknown) =>
   alertCoverageCompatible(value) &&

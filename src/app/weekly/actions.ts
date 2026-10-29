@@ -14,11 +14,12 @@ import {
 import { createClient } from "@/lib/supabase/server";
 import {
   alertCoverageCompatible,
+  dayCheckCompatible,
   weeklyWorkflowCompatible,
 } from "@/lib/pilot/compatibility";
 import { dailyDateAllowed, dailyEvidenceBucket } from "@/lib/pilot/daily";
 import { imageExtension, screenshotLimit } from "@/lib/pilot/model";
-import { businessDate } from "@/lib/steps/model";
+import { businessDate, dateSchema } from "@/lib/steps/model";
 import {
   conversationInputSchema,
   conversationWeek,
@@ -363,4 +364,43 @@ export async function resolveAlerts(input: unknown): Promise<Result> {
   }
   refresh();
   return { ok: true, message: "ההתראה סומנה כמטופלת ונשמרה." };
+}
+
+const dayCheckSchema = z
+  .object({
+    trainee_id: z.uuid(),
+    date: dateSchema,
+    checked: z.boolean(),
+  })
+  .strict();
+/**
+ * Administrator's one-click day check (toggle). Checking a day without a
+ * photo also approves the missing photo; unchecking undoes exactly that.
+ */
+export async function setDayChecked(input: unknown): Promise<Result> {
+  await requireRole("admin");
+  const parsed = dayCheckSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: "הבקשה אינה תקינה." };
+  const v = parsed.data;
+  const c = await createClient();
+  const version = await c.rpc("reporting_capabilities");
+  if (version.error || !dayCheckCompatible(version.data))
+    return { ok: false, message: "גרסת מסד הנתונים אינה תואמת." };
+  const { error } = await c.rpc("set_day_checked", {
+    p_trainee_id: v.trainee_id,
+    p_date: v.date,
+    p_checked: v.checked,
+  });
+  if (error) {
+    console.error("day check failed", { code: error.code });
+    return {
+      ok: false,
+      message:
+        error.code === "23514"
+          ? "היום השתנה בינתיים. רעננו ונסו שוב."
+          : "הסימון לא נשמר. נסו שוב.",
+    };
+  }
+  refresh();
+  return { ok: true, message: v.checked ? "היום סומן כנבדק." : "הסימון בוטל." };
 }
