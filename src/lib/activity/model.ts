@@ -1,5 +1,16 @@
 import { z } from "zod";
-import { dateSchema } from "../steps/model.ts";
+import { businessDate, dateSchema } from "../steps/model.ts";
+
+/**
+ * The baseline is the seven days before programme start and the database
+ * requires that week to have ended (validate_activity_baseline), so the latest
+ * allowed start is tomorrow in business time.
+ */
+export function latestProgramStart(now = new Date()): string {
+  const value = new Date(`${businessDate(now)}T12:00:00Z`);
+  value.setUTCDate(value.getUTCDate() + 1);
+  return value.toISOString().slice(0, 10);
+}
 
 export const baselineInputSchema = z
   .object({

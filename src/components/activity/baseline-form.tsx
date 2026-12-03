@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useHydrated } from "@/lib/use-hydrated";
+import { latestProgramStart } from "@/lib/activity/model";
+import { formatDate } from "@/lib/steps/model";
 
 type Field =
   "manualSteps" | "strength" | "cardio" | "programStart" | "programEnd";
@@ -107,7 +109,10 @@ export function BaselineForm({
             }
             const programStart = String(data.get("programStart") ?? "");
             const programEnd = String(data.get("programEnd") ?? "");
+            const latestStart = latestProgramStart();
             if (!programStart) next.programStart = "שדה חובה.";
+            else if (programStart > latestStart)
+              next.programStart = `נתוני הבסיס הם השבוע שלפני תחילת התוכנית, ולכן ניתן לבחור עד ${formatDate(latestStart)}. אם התוכנית מתחילה מאוחר יותר, יש לשמור ביום שלפני תחילתה.`;
             if (!programEnd) next.programEnd = "שדה חובה.";
             else if (
               programStart &&
@@ -187,6 +192,13 @@ export function BaselineForm({
                     type="date"
                     required
                     defaultValue={value}
+                    // Client-only: the business date may differ from the
+                    // server render around midnight.
+                    max={
+                      name === "programStart" && hydrated
+                        ? latestProgramStart()
+                        : undefined
+                    }
                     aria-invalid={errors[name] ? true : undefined}
                   />
                   {errors[name] && (

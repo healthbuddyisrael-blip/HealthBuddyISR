@@ -8,6 +8,7 @@ import {
   baselineInputSchema,
   baselineRequired,
   baselineRequiredMessage,
+  latestProgramStart,
 } from "../src/lib/activity/model.ts";
 import { buildWeeklyProgress } from "../src/lib/progress/model.ts";
 import { statusFor, type StatusRow } from "../src/lib/weekly/model.ts";
@@ -87,6 +88,25 @@ test("baseline schema: all three required, zero valid, negative/invalid/out-of-r
       false,
       JSON.stringify(bad),
     );
+});
+
+test("programme start is at most tomorrow (the baseline week must have ended)", () => {
+  // 3 Dec 2026, 14:20 Israel time.
+  assert.equal(
+    latestProgramStart(new Date("2026-12-03T12:20:00Z")),
+    "2026-12-04",
+  );
+  // 23:30 UTC on 31 Dec is already 1 Jan in Israel.
+  assert.equal(
+    latestProgramStart(new Date("2026-12-31T23:30:00Z")),
+    "2027-01-02",
+  );
+  // The form and the server action both check before calling the database.
+  for (const file of [
+    "src/components/activity/baseline-form.tsx",
+    "src/app/activity/actions.ts",
+  ])
+    assert.match(readFileSync(file, "utf8"), /latestProgramStart\(\)/, file);
 });
 
 test("database refusal PT428 maps to an explicit Hebrew message", () => {
