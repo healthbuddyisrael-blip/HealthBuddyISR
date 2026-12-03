@@ -8,7 +8,6 @@ import {
   baselineInputSchema,
   baselineRequired,
   baselineRequiredMessage,
-  latestProgramStart,
 } from "../src/lib/activity/model.ts";
 import { buildWeeklyProgress } from "../src/lib/progress/model.ts";
 import { statusFor, type StatusRow } from "../src/lib/weekly/model.ts";
@@ -90,23 +89,39 @@ test("baseline schema: all three required, zero valid, negative/invalid/out-of-r
     );
 });
 
-test("programme start is at most tomorrow (the baseline week must have ended)", () => {
-  // 3 Dec 2026, 14:20 Israel time.
-  assert.equal(
-    latestProgramStart(new Date("2026-12-03T12:20:00Z")),
-    "2026-12-04",
+test("a manual baseline may start in the future (20261203000100)", () => {
+  assert.ok(
+    baselineInputSchema.safeParse({
+      traineeId: trainee,
+      programStart: "2099-12-06",
+      programEnd: "2100-03-07",
+      manualSteps: 4023,
+      strength: 0,
+      cardio: 0,
+    }).success,
   );
-  // 23:30 UTC on 31 Dec is already 1 Jan in Israel.
-  assert.equal(
-    latestProgramStart(new Date("2026-12-31T23:30:00Z")),
-    "2027-01-02",
+  // No start-date cap in the form or the server action.
+  const html = render(
+    createElement(BaselineForm, {
+      traineeId: trainee,
+      defaultStart: "2099-12-06",
+    }),
   );
-  // The form and the server action both check before calling the database.
-  for (const file of [
-    "src/components/activity/baseline-form.tsx",
-    "src/app/activity/actions.ts",
-  ])
-    assert.match(readFileSync(file, "utf8"), /latestProgramStart\(\)/, file);
+  assert.doesNotMatch(
+    html.match(/<input[^>]*name="programStart"[^>]*>/)![0],
+    /max=/,
+  );
+  assert.doesNotMatch(
+    readFileSync("src/app/activity/actions.ts", "utf8"),
+    /programStart >/,
+  );
+  assert.match(
+    readFileSync(
+      "supabase/migrations/20261203000100_baseline_future_start.sql",
+      "utf8",
+    ),
+    /if new\.steps_source = 'historical' then\s+if new\.baseline_period_end > public\.business_date\(\)/,
+  );
 });
 
 test("database refusal PT428 maps to an explicit Hebrew message", () => {

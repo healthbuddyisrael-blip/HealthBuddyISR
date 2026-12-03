@@ -5,8 +5,7 @@ import {
   requireAuthenticatedUser,
 } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
-import { baselineInputSchema, latestProgramStart } from "@/lib/activity/model";
-import { formatDate } from "@/lib/steps/model";
+import { baselineInputSchema } from "@/lib/activity/model";
 
 export async function createActivityBaseline(input: unknown) {
   await requireAuthenticatedUser();
@@ -21,12 +20,6 @@ export async function createActivityBaseline(input: unknown) {
         "יש להזין את שלושת הערכים (0 ומעלה; עד 7 אימונים בשבוע) ותאריכי תוכנית של 14 ימים לפחות.",
     };
   const v = parsed.data;
-  const latestStart = latestProgramStart();
-  if (v.programStart > latestStart)
-    return {
-      ok: false,
-      message: `נתוני הבסיס הם השבוע שלפני תחילת התוכנית, ולכן תאריך התחלה יכול להיות לכל המאוחר ${formatDate(latestStart)}. אפשר לבחור תאריך מוקדם יותר או לשמור ביום שלפני תחילת התוכנית.`,
-    };
   const client = await createClient();
   const { error } = await client.rpc("create_activity_baseline", {
     p_trainee_id: v.traineeId,
