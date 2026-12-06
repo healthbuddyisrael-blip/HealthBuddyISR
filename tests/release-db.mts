@@ -82,6 +82,7 @@ for (const suite of [
   "integrity",
   "auth_rls",
   "invitations",
+  "invitation_links",
   "steps",
   "coach",
   "admin",
@@ -164,7 +165,12 @@ for (const file of readdirSync("supabase/migrations")
   .filter((f) => f.endsWith(".sql"))
   .sort())
   run(psql, [...rollbackArgs, "-f", `supabase/migrations/${file}`]);
-// Newest first. Each of these rollbacks is function/trigger/policy-only.
+// Newest first. Each of these rollbacks is function/trigger/policy-only
+// (20261206000100 also drops the link_nonce column; token hashes are kept).
+rollbackFile(
+  "supabase/rollback/20261206000100_invitation_link_copy_rollback.sql",
+);
+rollbackFile("supabase/tests/invitation_links_rollback_after.sql");
 rollbackFile(
   "supabase/rollback/20261203000100_baseline_future_start_rollback.sql",
 );
@@ -197,5 +203,5 @@ rollbackFile(
 );
 rollbackFile("supabase/tests/weekly_workflow_rollback_after.sql");
 console.log(
-  "PASS fresh local migrations, seventeen SQL suites, four concurrency scenarios. Hosted Auth/PostgREST remain unverified.",
+  "PASS fresh local migrations, eighteen SQL suites, four concurrency scenarios. Hosted Auth/PostgREST remain unverified.",
 );

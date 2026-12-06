@@ -12,6 +12,12 @@ import {
   invitationOperationError,
   invitationSummarySchema,
 } from "../src/lib/invitations/model.ts";
+import {
+  deriveInvitationToken,
+  generateLinkNonce,
+  invitationLinkKey,
+} from "../src/lib/invitations/link-token.ts";
+import { invitationTokenSchema } from "../src/lib/validation/auth.ts";
 
 const summary = {
   id: "40000000-0000-4000-8000-000000000001",
@@ -128,4 +134,35 @@ test("form validation normalizes casing without rewriting aliases and rejects ba
   assert.ok(!("coach_id" in safe));
   assert.match(invitationOperationError("HB005"), /יותר מדי/);
   assert.ok(!invitationOperationError("arbitrary SQL secret").includes("SQL"));
+});
+
+test("copyable links re-derive the emailed token only with the server secret", () => {
+  const secret = "s".repeat(43);
+  const key = invitationLinkKey(secret);
+  const nonce = generateLinkNonce();
+  assert.match(nonce, /^[0-9a-f]{64}$/);
+  assert.notEqual(generateLinkNonce(), nonce);
+  const token = deriveInvitationToken(nonce, key);
+  // Same shape as the previous random tokens, so existing routes accept it.
+  assert.equal(invitationTokenSchema.safeParse(token).success, true);
+  // Deterministic: copying repeatedly yields the identical (emailed) token.
+  assert.equal(deriveInvitationToken(nonce, invitationLinkKey(secret)), token);
+  // A database read (nonce) is useless without the secret.
+  assert.notEqual(
+    deriveInvitationToken(nonce, invitationLinkKey("t".repeat(43))),
+    token,
+  );
+  // Domain-separated from the raw secret used for auth-context cookies.
+  assert.notDeepEqual(key, Buffer.from(secret));
+  assert.notEqual(token, nonce);
+  assert.ok(!token.includes(nonce.slice(0, 16)));
+  for (const bad of ["", "A".repeat(64), "a".repeat(63), `${nonce}0`])
+    assert.throws(() => deriveInvitationToken(bad, key));
+});
+
+test("link copy errors are explicit Hebrew messages without internals", () => {
+  assert.match(invitationOperationError("HB007"), /פג/);
+  assert.match(invitationOperationError("HB006"), /שליחה מחדש/);
+  for (const code of ["HB006", "HB007"])
+    assert.doesNotMatch(invitationOperationError(code), /nonce|token|hash/i);
 });

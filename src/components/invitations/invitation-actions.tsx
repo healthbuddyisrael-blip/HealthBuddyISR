@@ -1,22 +1,42 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { resendInvitation, revokeInvitation } from "@/app/invitations/actions";
 import { Button } from "@/components/ui/button";
 import { ErrorState, SuccessFeedback } from "@/components/shared/feedback";
+import type { InvitationActionState } from "@/lib/invitations/model";
+import {
+  CopyInvitationLinkButton,
+  InvitationLinkDialog,
+  ReissueInvitationButton,
+} from "./invitation-link";
 
 export function InvitationActions({
   id,
   pendingInvitation,
+  canReissue = false,
 }: {
   id: string;
   pendingInvitation: boolean;
+  /** Expired and not superseded by a newer invitation to the same address. */
+  canReissue?: boolean;
 }) {
   const [resend, sendAction, sending] = useActionState(resendInvitation, {});
   const [revoke, revokeAction, revoking] = useActionState(revokeInvitation, {});
+  const [dismissed, setDismissed] = useState<InvitationActionState | null>(
+    null,
+  );
   const busy = sending || revoking;
   return (
     <div className="space-y-3">
+      {pendingInvitation ? (
+        <CopyInvitationLinkButton invitationId={id} />
+      ) : null}
+      {canReissue ? <ReissueInvitationButton invitationId={id} /> : null}
+      <InvitationLinkDialog
+        invitation={dismissed === resend ? undefined : resend.invitation}
+        onClose={() => setDismissed(resend)}
+      />
       <div className="flex flex-wrap items-start gap-3">
         {pendingInvitation ? (
           <form action={sendAction}>

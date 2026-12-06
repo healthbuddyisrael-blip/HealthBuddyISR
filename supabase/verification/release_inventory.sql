@@ -13,6 +13,7 @@ from pg_catalog.pg_proc p join pg_catalog.pg_namespace n on n.oid=p.pronamespace
 where n.nspname in ('public','private') and (n.nspname='private' or p.proname in (
   'business_date','get_step_target','accept_invitation','cleanup_unactivated_auth_user',
   'create_coach_invitation','create_trainee_invitation','rotate_invitation','revoke_invitation',
+  'invitation_link_nonce','reissue_expired_invitation',
   'save_daily_steps','set_today_step_target','get_coach_dashboard','get_admin_coach_analytics',
   'get_admin_coach_detail','get_admin_trainee_analytics')) order by n.nspname,p.proname;
 select n.nspname,c.relname,t.tgname,pg_catalog.pg_get_triggerdef(t.oid) as definition

@@ -47,7 +47,23 @@ export function invitationOperationError(code?: string) {
       return "נשלחו יותר מדי הזמנות בזמן קצר. נסו שוב מאוחר יותר.";
     case "HB004":
       return "ההזמנה אינה זמינה לפעולה הזו. להזמנה שפגה יש ליצור הזמנה חדשה.";
+    case "HB006":
+      return "לא ניתן להעתיק את הקישור של הזמנה שנשלחה לפני הוספת האפשרות. ניתן לבחור „שליחה מחדש” כדי ליצור קישור חדש (הקישור הקודם יבוטל).";
+    case "HB007":
+      return "תוקף ההזמנה פג. ניתן ליצור הזמנה חדשה.";
     default:
       return "לא ניתן לבצע את הפעולה. נסו שוב או פנו למנהל המערכת.";
   }
 }
+
+/** Result of creating, re-sending or re-issuing an invitation. */
+export type InvitationActionState = {
+  error?: string;
+  success?: string;
+  /** Set whenever an invitation row was committed, even if email delivery failed. */
+  invitation?: { id: string; email: string; emailSent: boolean };
+};
+export type CopyInvitationLinkResult =
+  { url: string } | { error: string; expired?: boolean };
+export const LINK_COPIED_MESSAGE =
+  "הקישור להזמנה הועתק. אפשר להדביק אותו בהודעה (למשל ב-WhatsApp).";

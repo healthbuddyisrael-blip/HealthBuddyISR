@@ -1,5 +1,5 @@
 import "server-only";
-import { publicEnv } from "@/lib/env/public";
+import { invitationUrl as buildInvitationUrl } from "@/lib/invitations/url";
 import { gmailTransport } from "./client";
 import { deliverInvitation } from "./delivery";
 import type { InvitationSummary } from "@/lib/invitations/model";
@@ -9,10 +9,7 @@ export async function sendInvitation(
   rawToken: string,
   inviterId: string,
 ) {
-  const invitationUrl = new URL(
-    `/invite/${rawToken}`,
-    publicEnv.NEXT_PUBLIC_APP_URL,
-  ).href;
+  const invitationUrl = buildInvitationUrl(rawToken);
   const result = await deliverInvitation(
     {
       email: invitation.email,
