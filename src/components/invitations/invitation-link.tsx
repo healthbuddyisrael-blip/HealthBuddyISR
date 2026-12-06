@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useId, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Copy, LoaderCircle } from "lucide-react";
 import {
   copyInvitationLink,
@@ -39,6 +40,7 @@ export function CopyInvitationLinkButton({
     | { kind: "error"; message: string; expired: boolean }
   >({ kind: "idle" });
   const manualId = useId();
+  const router = useRouter();
 
   async function copy() {
     if (busy) return;
@@ -73,6 +75,9 @@ export function CopyInvitationLinkButton({
           message: outcome.error,
           expired: outcome.expired === true,
         });
+        // Expired since the page loaded: re-render the list so the row shows
+        // its explicit "new invitation" option.
+        if (outcome.expired) router.refresh();
         return;
       }
       if (!copied && typeof navigator.clipboard?.writeText === "function") {
@@ -137,13 +142,7 @@ export function CopyInvitationLinkButton({
           </div>
         ) : null}
       </div>
-      {state.kind === "error" ? (
-        <ErrorState message={state.message}>
-          {state.expired ? (
-            <ReissueInvitationButton invitationId={invitationId} />
-          ) : null}
-        </ErrorState>
-      ) : null}
+      {state.kind === "error" ? <ErrorState message={state.message} /> : null}
     </div>
   );
 }
@@ -151,8 +150,11 @@ export function CopyInvitationLinkButton({
 /** Explicit "new invitation" for an expired one; opens the share dialog on success. */
 export function ReissueInvitationButton({
   invitationId,
+  showButton = true,
 }: {
   invitationId: string;
+  /** Hidden once superseded; stays mounted so its dialog survives the refresh. */
+  showButton?: boolean;
 }) {
   const [state, action, pending] = useActionState(reissueExpiredInvitation, {});
   const [dismissed, setDismissed] = useState<InvitationActionState | null>(
@@ -160,12 +162,14 @@ export function ReissueInvitationButton({
   );
   return (
     <div className="space-y-3">
-      <form action={action}>
-        <input type="hidden" name="invitationId" value={invitationId} />
-        <Button type="submit" variant="outline" disabled={pending}>
-          {pending ? "יוצרים…" : "יצירת הזמנה חדשה"}
-        </Button>
-      </form>
+      {showButton ? (
+        <form action={action}>
+          <input type="hidden" name="invitationId" value={invitationId} />
+          <Button type="submit" variant="outline" disabled={pending}>
+            {pending ? "יוצרים…" : "יצירת הזמנה חדשה"}
+          </Button>
+        </form>
+      ) : null}
       {state.error && !state.invitation ? (
         <ErrorState message={state.error} />
       ) : null}
@@ -190,6 +194,18 @@ export function InvitationLinkDialog({
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  });
+  // Native listener: fires for the close button, Escape and programmatic close.
+  useEffect(() => {
+    const dialog = ref.current;
+    if (!dialog) return;
+    const handle = () => onCloseRef.current();
+    dialog.addEventListener("close", handle);
+    return () => dialog.removeEventListener("close", handle);
+  }, []);
   useEffect(() => {
     const dialog = ref.current;
     if (invitation && dialog && !dialog.open) dialog.showModal();
@@ -199,7 +215,6 @@ export function InvitationLinkDialog({
     <dialog
       ref={ref}
       aria-labelledby={titleId}
-      onClose={onClose}
       className="m-auto w-[min(32rem,calc(100vw-2rem))] max-w-none rounded-2xl border bg-card p-0 text-foreground shadow-lg backdrop:bg-black/50"
     >
       {invitation ? (

@@ -105,26 +105,24 @@ export async function InvitationManagement({
                       </div>
                     ) : null}
                   </dl>
-                  {status === "pending" || status === "expired" ? (
-                    <InvitationActions
-                      id={invitation.id}
-                      pendingInvitation={status === "pending"}
-                      canReissue={
-                        status === "expired" &&
-                        !parsed.data.some(
-                          (other) =>
-                            other.email === invitation.email &&
-                            other.created_at > invitation.created_at,
-                        )
-                      }
-                    />
-                  ) : null}
                   {status === "expired" ? (
                     <p className="text-sm text-muted-foreground">
                       תוקף הקישור פג ולא ניתן להעתיק אותו. ליצירת קישור חדש יש
                       ליצור הזמנה חדשה.
                     </p>
                   ) : null}
+                  <InvitationActions
+                    id={invitation.id}
+                    status={status}
+                    canReissue={
+                      status === "expired" &&
+                      !parsed.data.some(
+                        (other) =>
+                          other.email === invitation.email &&
+                          other.created_at > invitation.created_at,
+                      )
+                    }
+                  />
                 </li>
               );
             })}
