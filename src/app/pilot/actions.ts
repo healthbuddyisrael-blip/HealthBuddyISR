@@ -25,7 +25,7 @@ import {
 } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { businessDate, weekBounds } from "@/lib/steps/model";
-import { dateSchema, weekStart } from "@/lib/steps/model";
+import { dateSchema } from "@/lib/steps/model";
 import {
   imageExtension,
   reportInputSchema,
@@ -165,7 +165,7 @@ export async function setPilotEnrollment(form: FormData) {
   const parsed = z
     .object({
       traineeId: z.uuid(),
-      start: dateSchema.refine((v) => weekStart(v) === v),
+      start: dateSchema,
       end: dateSchema.nullable(),
     })
     .safeParse({
@@ -185,7 +185,7 @@ export async function setPilotEnrollment(form: FormData) {
     return {
       ok: false,
       message:
-        "לא נשמר. תחילת הדיווח צריכה להיות יום ראשון; יש לשמר תקופות שכבר דווחו.",
+        "לא נשמר. יום הסיום צריך להיות אחרי יום ההתחלה, ויש לשמר תקופות שכבר דווחו.",
     };
   for (const route of ["/coach", "/admin", "/app"])
     revalidatePath(route, "layout");

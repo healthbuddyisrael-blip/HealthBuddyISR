@@ -79,8 +79,21 @@ for (const file of readdirSync("supabase/migrations")
     sqlFile("supabase/tests/pilot_daily_migration_after.sql");
   if (file === "20261020000100_weekly_report_workflow.sql")
     sqlFile("supabase/tests/weekly_workflow_migration_after.sql");
-  if (file === "20261213000100_baseline_auto_enrollment.sql")
+  if (file === "20261213000100_baseline_auto_enrollment.sql") {
+    // Idempotency: a second run changes no enrollment and no definition.
+    const snapshot = () =>
+      run(psql, [
+        ...args,
+        "-At",
+        "-c",
+        "select md5(string_agg(x::text,'|' order by x.trainee_id))||':'||md5(pg_get_functiondef('private.enroll_after_baseline()'::regprocedure))||':'||(select count(*) from pg_trigger where tgname='activity_baseline_enroll') from public.pilot_participants x",
+      ]).stdout.trim();
+    const once = snapshot();
+    sqlFile(`supabase/migrations/${file}`);
+    assert.equal(snapshot(), once, "re-running 20261213000100 changed state");
+    console.log("PASS 20261213000100 is idempotent");
     sqlFile("supabase/tests/baseline_auto_enrollment_after.sql");
+  }
 }
 for (const suite of [
   "integrity",
@@ -142,6 +155,7 @@ const concurrency = spawnSync(
     "tests/invitations-concurrency.test.mts",
     "tests/coach-concurrency.test.mts",
     "tests/alert-concurrency.test.mts",
+    "tests/enrollment-concurrency.test.mts",
   ],
   {
     windowsHide: true,
@@ -157,6 +171,36 @@ const concurrency = spawnSync(
 );
 assert.equal(concurrency.status, 0, concurrency.stderr || concurrency.stdout);
 console.log(concurrency.stdout);
+// Separate fresh database: STAGING upgrade path. Staging ran the unreleased
+// Sunday-based draft of 20261213000100 (98c79da); the final version must
+// upgrade it in place without rewriting the enrollments it created.
+{
+  const upgradeDatabase = `healthbuddy_auth_release_${randomBytes(8).toString("hex")}`;
+  run(createdb, [...connection, upgradeDatabase]);
+  const upgradeArgs = args.map((a) => (a === database ? upgradeDatabase : a));
+  const draft = spawnSync(
+    "git",
+    ["show", "98c79da:supabase/migrations/20261213000100_baseline_auto_enrollment.sql"],
+    { encoding: "utf8", windowsHide: true },
+  );
+  assert.equal(draft.status, 0, draft.stderr);
+  run(psql, [...upgradeArgs, "-f", "supabase/tests/postgres_harness.sql"]);
+  for (const file of readdirSync("supabase/migrations")
+    .filter((f) => f.endsWith(".sql") && f < "20261213000100")
+    .sort())
+    run(psql, [...upgradeArgs, "-f", `supabase/migrations/${file}`]);
+  const applied = spawnSync(psql, [...upgradeArgs, "-f", "-"], {
+    input: draft.stdout,
+    encoding: "utf8",
+    windowsHide: true,
+  });
+  assert.equal(applied.status, 0, applied.stderr);
+  run(psql, [...upgradeArgs, "-f", "supabase/tests/baseline_auto_enrollment_upgrade_before.sql"]);
+  run(psql, [...upgradeArgs, "-f", "supabase/migrations/20261213000100_baseline_auto_enrollment.sql"]);
+  run(psql, [...upgradeArgs, "-f", "supabase/tests/baseline_auto_enrollment_upgrade.sql"]);
+  run(psql, [...upgradeArgs, "-f", "supabase/tests/baseline_auto_enrollment.sql"]);
+  console.log("PASS staging upgrade path (draft 98c79da -> final 20261213000100)");
+}
 // Separate fresh database: rehearse the data-preserving rollback script.
 const rollbackDatabase = `healthbuddy_auth_release_${randomBytes(8).toString("hex")}`;
 run(createdb, [...connection, rollbackDatabase]);

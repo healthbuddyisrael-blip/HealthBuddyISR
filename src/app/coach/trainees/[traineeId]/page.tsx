@@ -5,7 +5,7 @@ import { loadCoachDetail } from "@/lib/coach/server";
 import { businessDate, selectedWeek } from "@/lib/steps/model";
 import { historyPage } from "@/lib/coaching/model";
 import { pilotMembership } from "@/lib/pilot/server";
-import { weekParam } from "@/lib/weekly/model";
+import { defaultReportWeek } from "@/lib/weekly/model";
 import { WeeklyReportPage } from "@/components/weekly/weekly-report-page";
 import { createClient } from "@/lib/supabase/server";
 import { notFound } from "next/navigation";
@@ -50,13 +50,10 @@ export default async function TraineeDetailsPage({
   if (!baseline.has(traineeId))
     return <BaselineOnboarding traineeId={traineeId} />;
   const member = await pilotMembership(traineeId);
-  if (
-    member &&
-    ((member.starts_on <= today &&
-      (!member.ends_on || member.ends_on >= today)) ||
-      search.reportWeek !== undefined)
-  ) {
-    const week = weekParam(search.reportWeek, today);
+  // Every enrolled trainee uses the weekly report, whatever the programme
+  // dates: days outside the programme are shown as not required.
+  if (member) {
+    const week = defaultReportWeek(search.reportWeek, today, member.starts_on);
     return (
       <WeeklyReportPage
         traineeId={traineeId}

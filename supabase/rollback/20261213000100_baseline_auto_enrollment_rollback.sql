@@ -5,6 +5,10 @@ begin;
 -- screenshots and reviews already written for those trainees.
 --
 -- LIMITATIONS
+-- * The Sunday-only check on pilot_participants.starts_on is NOT restored:
+--   enrollments now carry exact programme dates and re-adding it would fail
+--   (or force rewriting them). get_weekly_coaching_overview keeps its
+--   programme-end bound (strictly fewer false missing days; data-neutral).
 -- * This script does not undo the backfill or any trigger-created enrollment.
 --   After it runs, new trainees are again NOT enrolled (the original defect
 --   returns) until an admin enrolls them in /admin/pilot.
@@ -24,9 +28,10 @@ begin;
 --      select m.*, b.created_at as baseline_at from public.pilot_participants m
 --      join public.activity_baselines b using (trainee_id)
 --      where m.created_at in (b.created_at, '<migration applied_at>');
--- 2. Wrong start date only: have an admin correct it with
---    set_pilot_enrollment(<trainee>, <Sunday>, <end or null>) (the /admin/pilot
---    form). Never edit rows directly.
+-- 2. Wrong dates only: have an admin correct them with
+--    set_pilot_enrollment(<trainee>, <programme start>, <programme end or null>)
+--    (the /admin/pilot form; any calendar date). Never edit rows directly. It
+--    refuses to exclude days that already have reports.
 -- 3. Trainee must not be enrolled at all: delete ONLY if nothing was reported
 --    inside the enrollment, otherwise stop and escalate:
 --      delete from public.pilot_participants m where m.trainee_id = '<id>'

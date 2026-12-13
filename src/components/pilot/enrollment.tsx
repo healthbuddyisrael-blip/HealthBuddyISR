@@ -59,7 +59,7 @@ export function PilotEnrollment({
         </select>
       </label>
       <label className="block font-semibold">
-        תחילת שבוע ראשון בפיילוט
+        יום תחילת הדיווח
         <Input
           key={`${selected}:start:${membership?.starts_on}`}
           name="start"

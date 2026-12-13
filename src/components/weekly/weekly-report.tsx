@@ -21,6 +21,7 @@ import type { PilotDetail } from "@/lib/pilot/model";
 import {
   conversationWeek,
   formatWeekRange,
+  inPeriod,
   weekKind,
   weeklyStatus,
   type ConversationRecord,
@@ -115,7 +116,11 @@ export function WeeklyReport({
     conversationVisible: role !== "trainee",
     resolutions,
   });
-  const summary = dailySummary(daily.reports, week);
+  // KPIs count programme days only; reports outside it stay listed as history.
+  const programmeReports = daily.reports.filter((r) =>
+    inPeriod(r.reporting_date, detail.startsOn, detail.endsOn),
+  );
+  const summary = dailySummary(programmeReports, week);
   const editable = role !== "admin" && !detail.readOnly;
   const canEditDay = (date: string) =>
     dailyDateAllowed(date, today, detail.startsOn, detail.endsOn);
@@ -147,7 +152,7 @@ export function WeeklyReport({
         ?.scrollIntoView({ behavior: "smooth", block: "start" }),
     );
   };
-  const reportedSteps = daily.reports.reduce((s, r) => s + r.steps, 0);
+  const reportedSteps = programmeReports.reduce((s, r) => s + r.steps, 0);
   const goal = daily.goalTotal ?? null;
   const href = (target: string) => `${basePath}?reportWeek=${target}`;
   const conversationOwned =
@@ -258,8 +263,8 @@ export function WeeklyReport({
             hint={
               summary.completed === 0
                 ? "לא דווחו צעדים"
-                : summary.partial
-                  ? `חלקי (${summary.completed}/7 ימים)`
+                : summary.completed < status.expected
+                  ? `חלקי (${summary.completed}/${status.expected} ימים)`
                   : "שבוע מלא"
             }
           />

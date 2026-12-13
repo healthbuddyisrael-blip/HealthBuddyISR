@@ -31,12 +31,9 @@ export default async function TraineePage({
   if (!baseline.has(profile.id))
     return <BaselinePending name={profile.full_name} />;
   const member = await pilotMembership(profile.id);
-  if (
-    member &&
-    ((member.starts_on <= today &&
-      (!member.ends_on || member.ends_on >= today)) ||
-      search.reportWeek !== undefined)
-  ) {
+  // Every enrolled trainee uses the weekly report, whatever the programme
+  // dates: days outside the programme are shown as not required.
+  if (member) {
     // Trainees report day by day, so their default is the current week.
     return (
       <WeeklyReportPage
@@ -54,14 +51,6 @@ export default async function TraineePage({
     return <DataLoadError message="לא הצלחנו לטעון את הצעדים. נסו שוב." />;
   return (
     <div className="space-y-10">
-      {member && (
-        <Link
-          href={`/app?reportWeek=${member.starts_on}`}
-          className="underline"
-        >
-          דיווחי הפיילוט הקודמים
-        </Link>
-      )}
       <Link
         href="/app/progress"
         className="inline-flex min-h-11 items-center font-semibold text-primary underline underline-offset-4"

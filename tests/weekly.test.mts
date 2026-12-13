@@ -6,6 +6,7 @@ import { renderWithRouter as render } from "./calendar-renderer.mts";
 import {
   checkinReportingWeek,
   cohortSummary,
+  defaultReportWeek,
   conversationInputSchema,
   dayRef,
   dayStatuses,
@@ -775,4 +776,61 @@ test("an admin day check attaches to reported days and approves a missing photo"
   // A check never stands in for a missing report.
   assert.equal(days[1]!.state, "not_reported");
   assert.equal(days[1]!.checked, undefined);
+});
+
+// 20261213000100: obligations follow the exact programme dates; the
+// Sunday–Saturday week is only for navigation and aggregation.
+test("mid-week programme start: earlier days not required, history kept out of KPIs", () => {
+  // Programme starts Wednesday 14.10; a legacy report exists on Monday 12.10.
+  const s = weeklyStatus({
+    ...base,
+    startsOn: "2026-10-14",
+    days: [fact("2026-10-12", false, 99999), fact("2026-10-14"), fact("2026-10-15")],
+    conversation: held,
+  });
+  assert.deepEqual(
+    s.days.map((d) => d.state),
+    ["not_required", "not_required", "not_required", "complete", "complete", "not_reported", "not_reported"],
+  );
+  assert.equal(s.days[1]!.fact?.steps, 99999, "history stays visible");
+  assert.equal(s.expected, 4);
+  assert.equal(s.reported, 2);
+  assert.deepEqual(s.unreported, ["2026-10-16", "2026-10-17"]);
+  // The pre-programme report is listed but never required and never averaged.
+  assert.deepEqual(s.missingEvidence, []);
+  assert.equal(s.averageSteps, 5000);
+  assert.equal(s.strength, 2);
+});
+
+test("mid-week programme end: later days not required", () => {
+  const s = weeklyStatus({
+    ...base,
+    endsOn: "2026-10-13",
+    days: [fact("2026-10-11"), fact("2026-10-12"), fact("2026-10-13")],
+    conversation: held,
+  });
+  assert.equal(s.expected, 3);
+  assert.equal(s.reported, 3);
+  assert.deepEqual(s.unreported, []);
+  assert.equal(s.canFinalize, true);
+  assert.equal(s.days.filter((d) => d.state === "not_required").length, 4);
+});
+
+test("future programme start creates no obligations; Sunday start requires the whole week", () => {
+  const future = weeklyStatus({ ...base, startsOn: "2026-10-21", days: [] });
+  assert.equal(future.expected, 0);
+  assert.deepEqual(future.unreported, []);
+  const sunday = weeklyStatus({ ...base, startsOn: "2026-10-11", days: [] });
+  assert.equal(sunday.expected, 7);
+});
+
+test("default report week opens where reporting begins", () => {
+  // Sunday 13.12: the Sunday workflow reviews the previous week…
+  assert.equal(defaultReportWeek(undefined, "2026-12-13", "2026-11-04"), "2026-12-06");
+  assert.equal(defaultReportWeek(undefined, "2026-12-13", "2026-12-08"), "2026-12-06");
+  // …unless the programme starts after it (this week or later).
+  assert.equal(defaultReportWeek(undefined, "2026-12-13", "2026-12-13"), "2026-12-13");
+  assert.equal(defaultReportWeek(undefined, "2026-12-13", "2027-01-06"), "2026-12-13");
+  // An explicit week always wins (capped at today, as before).
+  assert.equal(defaultReportWeek("2026-11-30", "2026-12-13", "2027-01-06"), "2026-11-29");
 });

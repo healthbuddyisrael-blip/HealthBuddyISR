@@ -5,7 +5,7 @@ import { adminWeekQuery } from "@/lib/admin/model";
 import { loadAdminTrainee } from "@/lib/admin/server";
 import { loadDashboard } from "@/lib/steps/server";
 import { businessDate } from "@/lib/steps/model";
-import { formatWeekRange, weekParam } from "@/lib/weekly/model";
+import { defaultReportWeek, formatWeekRange } from "@/lib/weekly/model";
 import { weekHref } from "@/components/admin/analytics-controls";
 import { WeekNav } from "@/components/weekly/week-nav";
 import { Badge } from "@/components/ui/badge";
@@ -50,14 +50,14 @@ export default async function AdminTraineePage({
     />
   );
   const member = await pilotMembership(traineeId);
-  if (
-    member &&
-    ((member.starts_on <= data.today &&
-      (!member.ends_on || member.ends_on >= data.today)) ||
-      search.reportWeek !== undefined)
-  ) {
-    // Same weekly report as /admin/pilot (calls, approvals and day checks).
-    const reportWeek = weekParam(search.reportWeek, data.today);
+  // Every enrolled trainee uses the weekly report, whatever the programme
+  // dates (same weekly report as /admin/pilot: calls, approvals, day checks).
+  if (member) {
+    const reportWeek = defaultReportWeek(
+      search.reportWeek,
+      data.today,
+      member.starts_on,
+    );
     return (
       <div className="space-y-10">
         {!(await baselineStatus([traineeId]))?.has(traineeId) && (

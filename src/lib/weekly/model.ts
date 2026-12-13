@@ -65,6 +65,20 @@ export function weekParam(value: unknown, today: string) {
     ? weekStart(value)
     : previousReportingWeek(today);
 }
+/**
+ * Default week for coach/admin pages: the previous reporting week (Sunday
+ * workflow), unless the programme starts after it — then the current week, so
+ * a new or future-start trainee opens on the week reporting begins in.
+ */
+export function defaultReportWeek(
+  value: unknown,
+  today: string,
+  startsOn: string,
+) {
+  if (value !== undefined) return weekParam(value, today);
+  const previous = previousReportingWeek(today);
+  return weekStart(startsOn) > previous ? currentWeek(today) : previous;
+}
 export type WeekKind = "current" | "previous" | "older";
 export function weekKind(week: string, today: string): WeekKind {
   return week === currentWeek(today)
@@ -220,6 +234,9 @@ export function dayStatuses(
     const fact = facts.find((f) => f.date === date);
     if (fact) {
       const checked = resolvedBy(resolutions, "day_checked", date) ?? undefined;
+      // A report outside the programme stays visible as history only.
+      if (!inPeriod(date, startsOn, endsOn))
+        return { date, fact, checked, state: "not_required" };
       if (fact.evidence) return { date, fact, checked, state: "complete" };
       const approval = resolvedBy(resolutions, "missing_screenshot", date);
       return approval
@@ -445,8 +462,10 @@ export function weeklyStatus(input: WeeklyInput) {
     flags.push({ key: "reopen", label: "נדרשת סגירה מחדש", tone: "warning" });
   else if (finalized && modifiedAfter)
     flags.push({ key: "edited", label: "עודכן אחרי הסגירה", tone: "neutral" });
-  // Averages use reported days only; approved gaps are never counted as zero.
-  const steps = reportedAll.map((d) => d.fact!.steps);
+  // Averages use reported days inside the programme only; approved gaps are
+  // never counted as zero and reports outside it stay visible as history.
+  const reportedInScope = reportedAll.filter(inScope);
+  const steps = reportedInScope.map((d) => d.fact!.steps);
   return {
     ended,
     days,
@@ -480,8 +499,8 @@ export function weeklyStatus(input: WeeklyInput) {
     averageSteps: steps.length
       ? steps.reduce((s, n) => s + n, 0) / steps.length
       : null,
-    strength: reportedAll.filter((d) => d.fact!.strength === true).length,
-    aerobic: reportedAll.filter((d) => d.fact!.aerobic === true).length,
+    strength: reportedInScope.filter((d) => d.fact!.strength === true).length,
+    aerobic: reportedInScope.filter((d) => d.fact!.aerobic === true).length,
   };
 }
 export type WeeklyStatus = ReturnType<typeof weeklyStatus>;
