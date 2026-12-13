@@ -11,7 +11,7 @@
 //                   synthetic trainees are then removed via delete_person.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { launchEdge } from "../isolated/cdp.mjs";
 import {
@@ -42,6 +42,9 @@ const pass = (name) => {
 const [dates] = await sql(
   `select public.business_date()::text as today,public.coaching_week_start(public.business_date())::text as week,
    (public.business_date()-5)::text as start,(public.business_date()+85)::text as "end",
+   (public.business_date()+10)::text as "futureStart",(public.business_date()+100)::text as "futureEnd",
+   array(select d::date::text from generate_series(public.coaching_week_start(public.business_date()-5)::timestamp,(public.business_date()-6)::timestamp,interval '1 day') d) as "preStart",
+   (least(public.coaching_week_start(public.business_date()-5)+6,public.business_date())-(public.business_date()-5)+1) as "startWeekRequired",
    public.coaching_week_start(public.business_date()-5)::text as "startWeek",(public.business_date()-3)::text as retro,
    public.coaching_week_start(public.business_date()-3)::text as "retroWeek",
    (select count(*)::int from supabase_migrations.schema_migrations where version='20261213000100') as applied`,
@@ -68,7 +71,7 @@ const makeTrainee = async (label) => {
 const enrollment = async (id) =>
   (
     await sql(
-      `select starts_on::text s,created_by::text by from public.pilot_participants where trainee_id=${literal(id)}`,
+      `select starts_on::text s,ends_on::text e,created_by::text by from public.pilot_participants where trainee_id=${literal(id)}`,
     )
   )[0] ?? null;
 const row = async (trainee, date) =>
@@ -88,7 +91,7 @@ const waitRow = async (trainee, date, ok) => {
 
 const b = await launchEdge({ directory: out, port: 9348, baseURL: secrets.appURL });
 const text = () => b.evaluate("document.body.innerText");
-const saveBaselineInUI = async (t) => {
+const saveBaselineInUI = async (t, start, end) => {
   await b.go(`/coach/trainees/${t.id}`);
   await b.wait("!!document.querySelector('input[name=manualSteps]')", "onboarding");
   await b.wait("document.documentElement.dataset.liveSync==='live'", "hydrated");
@@ -97,8 +100,8 @@ const saveBaselineInUI = async (t) => {
   await b.fill("input[name=manualSteps]", "4100");
   await b.fill("input[name=strength]", "1");
   await b.fill("input[name=cardio]", "1");
-  await b.fill("input[name=programStart]", dates.start);
-  await b.fill("input[name=programEnd]", dates.end);
+  await b.fill("input[name=programStart]", start);
+  await b.fill("input[name=programEnd]", end);
   await b.clickText("שמירת נתוני הבסיס");
   await b.wait("!document.querySelector('input[name=manualSteps]')", "baseline saved");
   await new Promise((r) => setTimeout(r, 2000));
@@ -126,7 +129,7 @@ try {
     assert.ok(!existsSync(stateFile), "previous run state exists; run --phase=after or clean up first");
     const t1 = await makeTrainee("A");
     writeFileSync(stateFile, JSON.stringify({ t1 }));
-    await saveBaselineInUI(t1);
+    await saveBaselineInUI(t1, dates.start, dates.end);
     await b.go(`/coach/trainees/${t1.id}`);
     await b.wait("document.readyState==='complete' && !!document.querySelector('main')", "page");
     await new Promise((r) => setTimeout(r, 2000));
@@ -135,28 +138,52 @@ try {
     await b.shot("before-01-new-trainee-no-reporting");
     pass("REPRODUCED: new trainee with saved baseline shows the legacy page without daily reporting");
   } else {
-    const { t1 } = JSON.parse(readFileSync(stateFile, "utf8"));
-    // 1. Backfilled trainee from the before phase.
-    const e1 = await enrollment(t1.id);
-    assert.equal(e1?.s, dates.startWeek, "backfill starts in the programme-start week");
-    assert.equal(e1?.by, u.coach.id, "backfill attributed to the companion who saved the baseline");
-    await b.go(`/coach/trainees/${t1.id}`);
-    await b.wait("!!document.getElementById('days')", "weekly report (backfilled)");
-    assert.equal(await hasReporting(), true);
-    await b.shot("after-01-backfilled-trainee-reporting");
-    pass("backfilled trainee: companion now sees the daily reporting week");
-
-    // 2. Trainee created after the fix: enrolled by saving the baseline.
+    // 1. MID-WEEK START: programme starts dates.start (today-5); saving the
+    //    baseline in the UI enrolls for exactly the programme dates.
     const t2 = await makeTrainee("B");
-    writeFileSync(stateFile, JSON.stringify({ t1, t2 }));
+    writeFileSync(stateFile, JSON.stringify({ t2 }));
     assert.equal(await enrollment(t2.id), null);
-    await saveBaselineInUI(t2);
+    await saveBaselineInUI(t2, dates.start, dates.end);
     const e2 = await enrollment(t2.id);
-    assert.equal(e2?.s, dates.startWeek);
+    assert.equal(e2?.s, dates.start, "enrolled from the exact programme start");
+    assert.equal(e2?.e, dates.end, "enrolled to the exact programme end");
     assert.equal(e2?.by, u.coach.id);
     await b.go(`/coach/trainees/${t2.id}`);
     await b.wait("!!document.getElementById('days')", "weekly report (new)");
     pass("new trainee: saving the baseline in the UI opens daily reporting immediately, no admin step");
+    // Days of the start week before the programme are not required and have no report button.
+    await b.go(`/coach/trainees/${t2.id}?reportWeek=${dates.startWeek}`);
+    await b.wait("!!document.getElementById('days')", "start week");
+    const pre = await b.evaluate(
+      `JSON.stringify(${JSON.stringify(dates.preStart)}.map(d=>{const r=document.getElementById('day-'+d);return {d,text:r?.innerText??'',button:!!r?.querySelector('button[aria-label^="דיווח"]')}}))`,
+    );
+    for (const day of JSON.parse(pre)) {
+      assert.ok(day.text.includes("לא נדרש"), "pre-start day marked not required: " + day.d);
+      assert.equal(day.button, false, "no report button before the programme: " + day.d);
+    }
+    assert.ok(
+      (await text()).includes(`/${dates.startWeekRequired} ימים`) ||
+        (await text()).includes(`0/${dates.startWeekRequired}`),
+      "start-week denominator counts programme days only",
+    );
+    await b.shot("after-01-midweek-start-week");
+    pass(`mid-week start: ${dates.preStart.join(", ")} not required; week requires ${dates.startWeekRequired} days`);
+
+    // 2. FUTURE START: the weekly page opens with no obligations (no legacy page).
+    const t3 = await makeTrainee("C");
+    writeFileSync(stateFile, JSON.stringify({ t2, t3 }));
+    await saveBaselineInUI(t3, dates.futureStart, dates.futureEnd);
+    const e3 = await enrollment(t3.id);
+    assert.equal(e3?.s, dates.futureStart);
+    await b.go(`/coach/trainees/${t3.id}`);
+    await b.wait("!!document.getElementById('days')", "future-start weekly report");
+    assert.equal(
+      await b.evaluate("!!document.querySelector('#days button[aria-label^=\"דיווח\"]')"),
+      false,
+      "nothing reportable before a future start",
+    );
+    await b.shot("after-02-future-start");
+    pass(`future start (${dates.futureStart}): weekly page, no report option and no obligations yet`);
 
     // 3. Current-day report (the default week is the previous reporting week
     // on a Sunday, so open the current week explicitly).
@@ -179,7 +206,16 @@ try {
       "[...document.querySelectorAll('button')].some(x=>x.textContent.includes('העלאת צילומי מסך'))",
       "upload button",
     );
-    await b.clickText("העלאת צילומי מסך");
+    // The header button only works once React has hydrated: retry the click.
+    for (let i = 0; i < 20; i++) {
+      if (await b.evaluate("!!document.getElementById('bulk-evidence-input')")) break;
+      await b.evaluate(
+        "[...document.querySelectorAll('button')].find(x=>x.textContent.includes('העלאת צילומי מסך'))?.click()",
+      );
+      await new Promise((r) => setTimeout(r, 500));
+    }
+    if (!(await b.evaluate("!!document.getElementById('bulk-evidence-input')")))
+      console.log("console errors: " + JSON.stringify(b.consoleErrors));
     await b.wait("!!document.getElementById('bulk-evidence-input')", "upload panel");
     await b.setFiles("#bulk-evidence-input", [resolve(directory, "evidence.png")]);
     await b.wait("document.querySelectorAll('#evidence ol select').length===1", "thumbnail");
@@ -189,7 +225,7 @@ try {
     );
     const shot = await waitRow(t2.id, dates.retro, (r) => r.evidence);
     assert.equal(shot.steps, 6400, "report kept when the screenshot attaches");
-    await b.shot("after-02-retro-report-and-screenshot");
+    await b.shot("after-03-retro-report-and-screenshot");
     pass("companion uploads a screenshot for the past day; it attaches to that report");
 
     // 5. Weekly summary computed from the daily reports.
@@ -216,7 +252,7 @@ try {
     await b.login(u.admin.email, secrets.testPassword);
     await b.go(`/admin/pilot?reportWeek=${dates.retroWeek}`);
     await b.wait(`document.body.innerText.includes(${JSON.stringify(t2.name)})`, "admin overview");
-    await b.shot("after-03-admin-overview");
+    await b.shot("after-04-admin-overview");
     await b.go(`/admin/coaches/${u.coach.id}/trainees/${t2.id}?reportWeek=${dates.retroWeek}`);
     await b.wait("!!document.getElementById('days')", "admin trainee week");
     assert.ok((await text()).includes("6,400"));

@@ -2,6 +2,10 @@
 // refuses any other reference). Proves every table except pilot_participants
 // is byte-identical, and that pilot_participants only GAINED the backfill rows
 // (onboarded, programme running, never enrolled) - no existing row changed.
+// Staging first ran the unreleased Sunday-based draft (98c79da) of this
+// version: then the final, idempotent file is re-applied in place (upgrade
+// path; the existing history row is kept) and the live definitions must
+// match the final file.
 // Run from the workspace root (C:/Work/Longevity): the staging helper reads
 // its secrets relative to the current directory.
 import assert from "node:assert/strict";
@@ -50,7 +54,7 @@ const enrollments = async () =>
 const expectedNew = async () =>
   (
     await sql(
-      `select b.trainee_id::text as id,public.coaching_week_start(b.program_start)::text as s,p.email
+      `select b.trainee_id::text as id,b.program_start::text as s,b.program_end::text as e,p.email
        from public.activity_baselines b join public.profiles p on p.id=b.trainee_id and p.role='trainee'
        where b.program_end>=public.business_date() and not exists(select 1 from public.pilot_participants m where m.trainee_id=b.trainee_id)
        order by b.trainee_id`,
@@ -68,16 +72,30 @@ const enrolledBefore = await enrollments();
 const startVersions = await versions();
 const version = file.split("_")[0];
 const results = { at: new Date().toISOString(), file, startVersions };
-if (startVersions.includes(version)) results.skipped = "already applied";
-else {
+const contents = readFileSync(migration, "utf8");
+results.sha256 = createHash("sha256").update(contents).digest("hex");
+const liveTrigger = async () =>
+  (
+    await sql(
+      "select coalesce((select pg_get_functiondef('private.enroll_after_baseline()'::regprocedure)),'') as d",
+    )
+  )[0].d;
+if (startVersions.includes(version)) {
+  // Upgrade path from the draft: re-apply the final file (idempotent).
+  results.upgradedFrom = (await liveTrigger()).includes("coaching_week_start")
+    ? "draft 98c79da (Sunday start)"
+    : "final (re-run)";
+  results.expectedBackfill = await expectedNew();
+  await sql(contents);
+  await sql("notify pgrst, 'reload schema'");
+  console.log("RE-APPLIED staging " + file + " over " + results.upgradedFrom);
+} else {
   assert.equal(
     startVersions.at(-1) < version,
     true,
     "Migration order on staging is unexpected",
   );
   results.expectedBackfill = await expectedNew();
-  const contents = readFileSync(migration, "utf8");
-  results.sha256 = createHash("sha256").update(contents).digest("hex");
   await sql(
     contents.replace(
       /commit;\s*$/i,
@@ -96,11 +114,23 @@ const added = enrolledAfter
   .map((r) => JSON.parse(r));
 if (results.expectedBackfill) {
   assert.deepEqual(
-    added.map((r) => [r.id, r.s]),
-    results.expectedBackfill.map((r) => [r.id, r.s]),
+    added.map((r) => [r.id, r.s, r.e]),
+    results.expectedBackfill.map((r) => [r.id, r.s, r.e]),
     "backfill enrolled exactly the onboarded, never-enrolled trainees",
   );
 }
+assert.ok(
+  (await liveTrigger()).includes("new.program_start, new.program_end"),
+  "live trigger is the final exact-date version",
+);
+const [constraint] = await sql(
+  "select count(*)::int as n from pg_constraint where conrelid='public.pilot_participants'::regclass and pg_get_constraintdef(oid) like '%dow%'",
+);
+assert.equal(constraint.n, 0, "Sunday-only constraint removed");
+const [overview] = await sql(
+  "select position('coalesce(b.program_end,p_week_start+6)' in pg_get_functiondef('public.get_weekly_coaching_overview(date,text,integer)'::regprocedure))>0 as ok",
+);
+assert.equal(overview.ok, true, "overview bounded by programme end");
 const [trigger] = await sql(
   "select count(*)::int as n from pg_trigger where tgname='activity_baseline_enroll' and not tgisinternal",
 );
