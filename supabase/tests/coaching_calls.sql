@@ -27,6 +27,7 @@ select set_config('request.jwt.claim.sub','a0000000-0000-4000-8000-000000000002'
 select public.create_activity_baseline('a0000000-0000-4000-8000-000000000004',public.coaching_week_start(public.business_date())-14,public.coaching_week_start(public.business_date())+27,3000,0,0);
 select public.create_activity_baseline('a0000000-0000-4000-8000-000000000006',public.coaching_week_start(public.business_date())-28,public.coaching_week_start(public.business_date())-1,3000,0,0);
 select public.create_activity_baseline('a0000000-0000-4000-8000-000000000007',public.business_date()+1,public.business_date()+28,3000,0,0);
+reset role; delete from public.pilot_participants where trainee_id::text like 'a0000000-%'; set local role authenticated; -- legacy (non-enrolled) fixture: undo 20261213000100 auto-enrollment
 select public.save_weekly_checkin('a0000000-0000-4000-8000-000000000004',public.coaching_week_start(public.business_date()),false,null,'','','','',false,'');
 select pg_temp.assert_true((select count(*)=1 and bool_and(not call_completed) from public.weekly_coaching_checkins),'create draft, not compliant');
 select set_config('request.jwt.claim.sub','a0000000-0000-4000-8000-000000000001',true);

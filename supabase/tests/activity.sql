@@ -26,6 +26,7 @@ select '90000000-0000-4000-8000-000000000004',public.business_date()-n,3000 from
 set local role authenticated;
 select set_config('request.jwt.claim.sub','90000000-0000-4000-8000-000000000002',true);
 select public.create_activity_baseline('90000000-0000-4000-8000-000000000004',public.business_date()-13,public.business_date(),9999,1,0.5);
+reset role; delete from public.pilot_participants where trainee_id='90000000-0000-4000-8000-000000000004'; set local role authenticated; -- legacy (non-enrolled) fixture: undo 20261213000100 auto-enrollment
 select pg_temp.assert_true((select baseline_average_daily_steps=3000 and steps_source='historical' and baseline_strength_sessions_per_week=1 and baseline_cardio_sessions_per_week=0.5 from public.activity_baselines),'historical preferred; nonzero interview values');
 select pg_temp.expect_error($q$select public.create_activity_baseline('90000000-0000-4000-8000-000000000004',public.business_date()-13,public.business_date(),3000,0,0)$q$,'23505');
 select pg_temp.expect_error($q$select public.create_activity_baseline('90000000-0000-4000-8000-000000000005',public.business_date()-13,public.business_date(),3000,0,0)$q$,'42501');
@@ -57,6 +58,7 @@ select pg_temp.expect_error($q$select public.create_activity_baseline('90000000-
 select pg_temp.expect_error($q$select public.create_activity_baseline('90000000-0000-4000-8000-000000000005',public.business_date()-13,public.business_date(),0,-1,0)$q$,'23514');
 select set_config('request.jwt.claim.sub','90000000-0000-4000-8000-000000000001',true);
 select public.create_activity_baseline('90000000-0000-4000-8000-000000000005',public.business_date()-14,public.business_date()-1,0,2,3);
+reset role; delete from public.pilot_participants where trainee_id='90000000-0000-4000-8000-000000000005'; set local role authenticated; -- legacy (non-enrolled) fixture: undo 20261213000100 auto-enrollment
 select set_config('request.jwt.claim.sub','90000000-0000-4000-8000-000000000003',true);
 select pg_temp.assert_true((select baseline_average_daily_steps=0 and steps_source='manual' and baseline_strength_sessions_per_week=2 from public.activity_baselines),'manual baseline supports zero steps and nonzero workouts');
 select pg_temp.assert_true((select final_average_daily_steps is null and final_strength_sessions_per_week is null and step_percentage_change is null from public.activity_outcomes),'empty period and zero baseline stay null');

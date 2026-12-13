@@ -17,6 +17,7 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub','e8000000-0000-4000-8000-000000000001',true);
 select public.create_activity_baseline('e8000000-0000-4000-8000-000000000004','2026-10-04','2026-12-31',3000,1,0);
 select public.create_activity_baseline('e8000000-0000-4000-8000-000000000005','2026-10-11','2026-12-31',3000,1,0);
+reset role; delete from public.pilot_participants where trainee_id='e8000000-0000-4000-8000-000000000005'; set local role authenticated; -- legacy (non-enrolled) fixture: undo 20261213000100 auto-enrollment
 
 -- Production-shaped history: a legacy draft (week 10-04), a legacy call made on
 -- Saturday 10-17 for week 10-11, and a structured conversation for reporting

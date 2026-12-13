@@ -86,6 +86,9 @@ insert into public.daily_steps(trainee_id,date,steps) values
 reset role;
 insert into public.activity_baselines(trainee_id,baseline_average_daily_steps,baseline_strength_sessions_per_week,baseline_cardio_sessions_per_week,baseline_period_start,baseline_period_end,program_start,program_end,steps_source)
 select id,3000,1,0,public.business_date()-7,public.business_date()-1,public.business_date(),public.business_date()+13,'manual' from public.profiles where role='trainee' and id::text like '10000000-0000-0000-0000-00000000000%' on conflict do nothing;
+-- This suite covers the legacy (non-enrolled) RLS model; undo the
+-- 20261213000100 auto-enrollment for its fixture trainees.
+delete from public.pilot_participants where trainee_id::text like '10000000-0000-0000-0000-00000000000%';
 set local role authenticated;
 select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000004',true);
 select pg_temp.assert_true((select count(*)=1 and max(steps)=100 from public.daily_steps),'trainee sees only own reports');

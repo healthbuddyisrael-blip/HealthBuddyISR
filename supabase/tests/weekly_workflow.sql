@@ -20,6 +20,7 @@ select public.create_activity_baseline('d7000000-0000-4000-8000-000000000004','2
 select public.create_activity_baseline('d7000000-0000-4000-8000-000000000005','2026-10-11','2026-12-31',3000,1,0);
 select public.create_activity_baseline('d7000000-0000-4000-8000-000000000006','2026-10-11','2026-12-31',3000,1,0);
 select public.create_activity_baseline('d7000000-0000-4000-8000-000000000007','2026-10-11','2026-12-31',3000,1,0);
+reset role; delete from public.pilot_participants where trainee_id='d7000000-0000-4000-8000-000000000007'; set local role authenticated; -- legacy (non-enrolled) fixture: undo 20261213000100 auto-enrollment
 
 -- Coach: draft without evidence (incl. zero steps) is a tracked, attributed report.
 select set_config('request.jwt.claim.sub','d7000000-0000-4000-8000-000000000002',true);

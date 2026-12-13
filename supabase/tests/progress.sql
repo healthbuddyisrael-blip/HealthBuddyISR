@@ -58,6 +58,7 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub','a1000000-0000-4000-8000-000000000002',true);
 select public.create_activity_baseline('a1000000-0000-4000-8000-000000000004','2026-10-04','2026-12-31',4300,1,2);
 reset role;
+delete from public.pilot_participants where trainee_id='a1000000-0000-4000-8000-000000000004'; -- legacy (non-enrolled) fixture: undo 20261213000100 auto-enrollment
 select pg_temp.assert_true((select steps_source='manual' and baseline_average_daily_steps=4300 from public.activity_baselines where trainee_id='a1000000-0000-4000-8000-000000000004'),'baseline stored as supplied, not inferred');
 
 -- Weekly values: missing week absent, explicit zero kept, unknown flags not false.

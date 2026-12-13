@@ -15,6 +15,7 @@ set constraints all immediate;
 set local role authenticated;
 select set_config('request.jwt.claim.sub','b0000000-0000-4000-8000-000000000002',true);
 select public.create_activity_baseline('b0000000-0000-4000-8000-000000000003',public.business_date(),public.business_date()+13,3000,1,2);
+reset role; delete from public.pilot_participants where trainee_id='b0000000-0000-4000-8000-000000000003'; set local role authenticated; -- legacy (non-enrolled) fixture: undo 20261213000100 auto-enrollment
 select set_config('request.jwt.claim.sub','b0000000-0000-4000-8000-000000000003',true);
 select public.save_daily_activity(public.business_date(),6000,true,true);
 -- Retrying or editing the same report never creates another workout.

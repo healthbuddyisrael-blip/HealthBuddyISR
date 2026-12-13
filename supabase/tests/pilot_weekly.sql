@@ -40,6 +40,7 @@ select public.set_pilot_enrollment('c0000000-0000-4000-8000-000000000005','2026-
 select public.create_activity_baseline('c0000000-0000-4000-8000-000000000004',public.business_date(),public.business_date()+13,3000,1,0);
 select public.create_activity_baseline('c0000000-0000-4000-8000-000000000005',public.business_date(),public.business_date()+13,3000,1,0);
 select public.create_activity_baseline('c0000000-0000-4000-8000-000000000006',public.business_date(),public.business_date()+13,3000,1,0);
+reset role; delete from public.pilot_participants where trainee_id='c0000000-0000-4000-8000-000000000006'; set local role authenticated; -- legacy (non-enrolled) fixture: undo 20261213000100 auto-enrollment
 select pg_temp.assert_true((public.get_pilot_week_overview('2026-10-04')->'summary'->>'participants')::int=2,'admin sees both pilot participants');
 select pg_temp.assert_true((public.get_pilot_week_overview('2026-10-04')->'summary'->>'overdue')::int=0,'Sunday deadline has not elapsed');
 select set_config('request.jwt.claim.sub','c0000000-0000-4000-8000-000000000002',true);

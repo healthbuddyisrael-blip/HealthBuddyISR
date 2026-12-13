@@ -70,6 +70,8 @@ for (const file of readdirSync("supabase/migrations")
     sqlFile("supabase/tests/pilot_daily_migration_before.sql");
   if (file === "20261020000100_weekly_report_workflow.sql")
     sqlFile("supabase/tests/weekly_workflow_migration_before.sql");
+  if (file === "20261213000100_baseline_auto_enrollment.sql")
+    sqlFile("supabase/tests/baseline_auto_enrollment_before.sql");
   sqlFile(`supabase/migrations/${file}`);
   if (file === "20261004000300_israeli_calendar_weeks.sql")
     sqlFile("supabase/tests/legacy_coaching_verify.sql");
@@ -77,6 +79,8 @@ for (const file of readdirSync("supabase/migrations")
     sqlFile("supabase/tests/pilot_daily_migration_after.sql");
   if (file === "20261020000100_weekly_report_workflow.sql")
     sqlFile("supabase/tests/weekly_workflow_migration_after.sql");
+  if (file === "20261213000100_baseline_auto_enrollment.sql")
+    sqlFile("supabase/tests/baseline_auto_enrollment_after.sql");
 }
 for (const suite of [
   "integrity",
@@ -95,6 +99,7 @@ for (const suite of [
   "progress",
   "baseline_prerequisite",
   "baseline_future_start",
+  "baseline_auto_enrollment",
   "alert_lifecycle",
   "alert_coverage",
 ]) {
@@ -165,7 +170,11 @@ for (const file of readdirSync("supabase/migrations")
   .filter((f) => f.endsWith(".sql"))
   .sort())
   run(psql, [...rollbackArgs, "-f", `supabase/migrations/${file}`]);
-// Newest first. Each of these rollbacks is function/trigger/policy-only
+// Newest first. 20261213000100 keeps the enrollments it created.
+rollbackFile(
+  "supabase/rollback/20261213000100_baseline_auto_enrollment_rollback.sql",
+);
+// Each of these rollbacks is function/trigger/policy-only
 // (20261206000100 also drops the link_nonce column; token hashes are kept).
 rollbackFile(
   "supabase/rollback/20261206000100_invitation_link_copy_rollback.sql",
