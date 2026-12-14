@@ -182,7 +182,9 @@ try {
   const source =
     mode === "rollback"
       ? resolve(".local-postgres/healthbuddyisr-deployment-repo")
-      : resolve(".");
+      : // A clean export of the commit under test (git archive), not the
+        // workspace root, which may hold an older working copy.
+        resolve(process.env.HEALTHBUDDY_STAGING_SOURCE ?? ".");
   for (const name of [
     "src",
     "public",
