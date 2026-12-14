@@ -33,7 +33,10 @@ for (const [file, hash] of Object.entries({
     hash,
     "Released migration changed: " + file,
   );
-// Pending, locally reviewed, NOT applied to production (docs/WEEKLY_REPORT_WORKFLOW.md,
+// Reviewed migrations after the 14-file baseline, in order. All of them are
+// released to production; each was reviewed for the shared daily-reporting
+// contract checked below (save_daily_report signature, schema_version 3,
+// write guard) before being listed (docs/WEEKLY_REPORT_WORKFLOW.md,
 // docs/WEEKLY_PROGRESS.md — function-only admin weekly analytics).
 const pending = [
   "20261020000100_weekly_report_workflow.sql",
@@ -49,6 +52,19 @@ const pending = [
   "20261029000100_day_checked.sql",
   // Permanent deletion of a coach (with trainees) or trainee by an administrator.
   "20261029000200_delete_person.sql",
+  // Baseline may start in the future: validation trigger only; reads
+  // daily_steps for the baseline average, writes none (released 2026-12-03).
+  "20261203000100_baseline_future_start.sql",
+  // Invitation link copy: invitations table/RPCs only, no daily-reporting
+  // objects (released 2026-12-06).
+  "20261206000100_invitation_link_copy.sql",
+  // Enrollment on baseline save with exact programme dates: changes which
+  // dates are reportable via pilot_participants; reporting RPCs unchanged
+  // (released 2026-12-13).
+  "20261213000100_baseline_auto_enrollment.sql",
+  // Screenshots optional for closing a week: finalize_weekly_report and
+  // reporting_capabilities (version stays 3) only (released 2026-12-14).
+  "20261214000100_optional_weekly_screenshots.sql",
 ];
 assert.deepEqual(
   readdirSync("supabase/migrations")
