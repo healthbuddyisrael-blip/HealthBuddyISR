@@ -63,7 +63,7 @@ export function OversightSummary({ summary }: { summary: Summary }) {
       />
       <Stat
         icon={Camera}
-        label="ממתינים לצילום"
+        label="חסרים צילומים"
         value={summary.awaitingEvidence}
         tone={summary.awaitingEvidence ? "warning" : undefined}
       />

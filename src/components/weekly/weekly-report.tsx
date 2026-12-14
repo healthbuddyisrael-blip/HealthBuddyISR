@@ -163,7 +163,6 @@ export function WeeklyReport({
           {
             in_progress: ["דיווח יומי", "#days"],
             not_started: ["התחלת דיווח", "#days"],
-            awaiting_evidence: ["העלאת צילומי מסך", "#evidence"],
             awaiting_conversation: ["תיעוד שיחה", "#conversation"],
             ready: ["סגירת הדיווח", "#finalize"],
             completed: null,
@@ -211,17 +210,13 @@ export function WeeklyReport({
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
-            {action &&
-              (action[1] === "#evidence" ? (
-                <Button size="lg" type="button" onClick={openUpload}>
-                  {action[0]}
-                </Button>
-              ) : (
-                <Button asChild size="lg">
-                  <a href={action[1]}>{action[0]}</a>
-                </Button>
-              ))}
-            {editable && action?.[1] !== "#evidence" && (
+            {action && (
+              <Button asChild size="lg">
+                <a href={action[1]}>{action[0]}</a>
+              </Button>
+            )}
+            {/* Always offered to editors, also after the week is closed. */}
+            {editable && (
               <Button
                 id="open-evidence"
                 type="button"
@@ -442,7 +437,7 @@ export function WeeklyReport({
         <Card id="finalize" className="scroll-mt-20">
           <CardHeader
             title="סיום ובדיקה"
-            description="הדיווח נסגר רק כשכל הדרישות מתקיימות. שמירת טיוטות אפשרית תמיד."
+            description="הדיווח נסגר כשהדרישות המסומנות מתקיימות. צילומי מסך אינם תנאי לסגירה ואפשר להשלים אותם גם אחריה."
           />
           <CardBody>
             <FinalizePanel

@@ -36,6 +36,10 @@ export const dayCheckCompatible = (value: unknown) =>
 export const personDeleteCompatible = (value: unknown) =>
   dayCheckCompatible(value) &&
   (value as Record<string, unknown>).person_delete === 1;
+/** Closing a week with missing screenshots (migration 20261214000100). */
+export const optionalScreenshotsCompatible = (value: unknown) =>
+  personDeleteCompatible(value) &&
+  (value as Record<string, unknown>).optional_screenshots === 1;
 /** Manual screenshot verification is configuration-controlled (default off). */
 export const evidenceReviewRequired = (value: unknown) =>
   alertCoverageCompatible(value) &&

@@ -111,14 +111,18 @@ select public.resolve_alerts('e8000000-0000-4000-8000-000000000004','2026-10-04'
 select pg_temp.assert_true((select not (t->>'prior_call_overdue')::boolean from jsonb_array_elements(public.get_weekly_coaching_overview('2026-10-25','all',1)->'trainees') t where t->>'trainee_id' like '%4'),'resolved gap no longer raises prior-overdue attention');
 select pg_temp.assert_true((select not call_completed from public.weekly_coaching_compliance where trainee_id='e8000000-0000-4000-8000-000000000004' and week_start='2026-10-04'),'a resolved missing call is still not a completed call');
 
--- Finalization: admin-approved missing screenshots no longer block; open ones do.
+-- Finalization (20261214000100): an open missing screenshot (10-20) does not
+-- block closing and needs no administrator approval.
 select set_config('request.jwt.claim.sub','e8000000-0000-4000-8000-000000000002',true);
-select pg_temp.expect_error($q$select public.finalize_weekly_report('e8000000-0000-4000-8000-000000000004','2026-10-18',array['2026-10-18','2026-10-21','2026-10-22','2026-10-23','2026-10-24']::date[],null)$q$,'23514');
-select set_config('request.jwt.claim.sub','e8000000-0000-4000-8000-000000000001',true);
-select public.resolve_alerts('e8000000-0000-4000-8000-000000000004','2026-10-20',array['missing_screenshot'],'');
-select set_config('request.jwt.claim.sub','e8000000-0000-4000-8000-000000000002',true);
+select pg_temp.assert_true((select screenshot_path is null from public.daily_steps where trainee_id='e8000000-0000-4000-8000-000000000004' and date='2026-10-20')
+  and not exists(select 1 from public.alert_resolutions where alert_type='missing_screenshot' and occurrence_date='2026-10-20'),'10-20 screenshot missing and unapproved');
 select public.finalize_weekly_report('e8000000-0000-4000-8000-000000000004','2026-10-18',array['2026-10-18','2026-10-21','2026-10-22','2026-10-23','2026-10-24']::date[],null);
 select pg_temp.assert_true((select reported_days=2 and expected_days=7 from public.weekly_report_finalizations where trainee_id='e8000000-0000-4000-8000-000000000004'),'closed with gaps, coverage unchanged');
+-- The administrator approval of the missing-screenshot alert still works after closing.
+select set_config('request.jwt.claim.sub','e8000000-0000-4000-8000-000000000001',true);
+select public.resolve_alerts('e8000000-0000-4000-8000-000000000004','2026-10-20',array['missing_screenshot'],'');
+select pg_temp.assert_true((select count(*)=1 from public.alert_resolutions where alert_type='missing_screenshot' and occurrence_date='2026-10-20'),'missing screenshot approved after closing');
+select set_config('request.jwt.claim.sub','e8000000-0000-4000-8000-000000000002',true);
 -- Data arriving later resolves by data; the approval stays in history.
 select public.save_daily_report('e8000000-0000-4000-8000-000000000004','2026-10-21',3000,false,false,null,null);
 select pg_temp.assert_true((select count(*)=2 from public.alert_resolutions where occurrence_date='2026-10-21'),'approval history kept after data arrives');

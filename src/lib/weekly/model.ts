@@ -10,6 +10,14 @@ import {
 // Weekly report rules shared by coach, admin and trainee screens. The database
 // (finalize_weekly_report) enforces the same rules; this module only derives
 // what to display. See docs/WEEKLY_REPORT_WORKFLOW.md.
+//
+// Three separate dimensions (migration 20261214000100):
+// * reporting completeness — reported/expected days (`reported`, `expected`);
+// * screenshot completeness — reported days with/without a screenshot
+//   (`screenshots`, `missingEvidence`); never a prerequisite for closing;
+// * weekly submission status — open / closed / needs re-closing
+//   (`submission`), gated only by the week having ended, a documented
+//   conversation and acknowledged unreported days.
 
 const letters = ["א", "ב", "ג", "ד", "ה", "ו", "ש"] as const;
 const dayNames = ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"];
@@ -22,6 +30,9 @@ export const dayName = (date: string) => dayNames[utcDay(date)]!;
 export const missingEvidenceMessage = (date: string) =>
   `חסר צילום מסך ל${dayRef(date)}`;
 export const missingConversationMessage = "חסר תיעוד שיחה שבועית";
+/** Count phrase for missing screenshots, e.g. "חסר צילום אחד" / "חסרים 3 צילומים". */
+export const missingScreenshotsLabel = (count: number) =>
+  count === 1 ? "חסר צילום אחד" : `חסרים ${count} צילומים`;
 
 export function weekDates(week: string) {
   const start = new Date(`${weekStart(week)}T12:00:00Z`).getTime();
@@ -279,7 +290,6 @@ export const conversationLabel: Record<ConversationState, string> = {
 export type PrimaryState =
   | "in_progress"
   | "not_started"
-  | "awaiting_evidence"
   | "awaiting_conversation"
   | "ready"
   | "completed"
@@ -289,7 +299,6 @@ export type Tone = "success" | "warning" | "neutral" | "info" | "critical";
 export const primaryLabel: Record<PrimaryState, string> = {
   in_progress: "שבוע בתהליך",
   not_started: "טרם דווח",
-  awaiting_evidence: "ממתין לצילום",
   awaiting_conversation: "ממתין לשיחה",
   ready: "מוכן לסגירה",
   completed: "הושלם",
@@ -299,7 +308,6 @@ export const primaryLabel: Record<PrimaryState, string> = {
 export const primaryTone: Record<PrimaryState, Tone> = {
   in_progress: "info",
   not_started: "neutral",
-  awaiting_evidence: "warning",
   awaiting_conversation: "warning",
   ready: "info",
   completed: "success",
@@ -365,14 +373,15 @@ export function weeklyStatus(input: WeeklyInput) {
   const medical = medicalIssue && !medicalResolved;
   const notHeldResolved =
     conversation === "not_held" && resolved("conversation_not_held");
-  const issues = missingEvidence.map(missingEvidenceMessage);
+  // Blocking issues only. Missing screenshots are a separate, non-blocking
+  // warning (see `screenshots` and the "evidence" flag).
+  const issues: string[] = [];
   if (ended && visible && conversation === "none" && !conversationApproved)
     issues.push(missingConversationMessage);
-  // Rule set (also enforced server-side): a closed week has evidence for every
-  // reported day (or an admin-approved gap), a documented conversation and
-  // explicitly acknowledged unreported days.
-  const valid =
-    ended && missingEvidence.length === 0 && conversation !== "none";
+  // Rule set (also enforced server-side): a closed week has a documented
+  // conversation and explicitly acknowledged unreported days. Screenshot
+  // coverage (0/N … N/N) never blocks closing.
+  const valid = ended && conversation !== "none";
   const finalization = input.finalization;
   const finalized = !!finalization;
   const finalizedAt = finalization?.finalized_at ?? "";
@@ -380,16 +389,13 @@ export function weeklyStatus(input: WeeklyInput) {
     finalized &&
     (input.days.some((d) => (d.updated_at ?? "") > finalizedAt) ||
       (input.conversation?.updated_at ?? "") > finalizedAt);
-  // An administrative exception is never verified activity: not "completed".
-  const full =
-    reported === expected &&
-    conversation === "held" &&
-    approvedEvidence.length === 0;
+  // Reporting completeness: every expected day reported and the call held.
+  // Screenshot completeness is reported separately and does not change it.
+  const full = reported === expected && conversation === "held";
   let primary: PrimaryState;
   if (!ended) primary = "in_progress";
   else if (finalized && valid)
     primary = full ? "completed" : "closed_with_gaps";
-  else if (missingEvidence.length) primary = "awaiting_evidence";
   else if (
     reported === 0 &&
     conversation === "none" &&
@@ -410,13 +416,12 @@ export function weeklyStatus(input: WeeklyInput) {
       tone: expected > 0 && reported === expected ? "success" : "neutral",
     },
   ];
-  if (missingEvidence.length && primary !== "awaiting_evidence")
+  // Stays visible before and after closing until the screenshots arrive
+  // (or an administrator approves the gap).
+  if (missingEvidence.length)
     flags.push({
       key: "evidence",
-      label:
-        missingEvidence.length === 1
-          ? "חסר צילום אחד"
-          : `חסרים ${missingEvidence.length} צילומים`,
+      label: missingScreenshotsLabel(missingEvidence.length),
       tone: "warning",
     });
   const approvedDays =
@@ -466,6 +471,18 @@ export function weeklyStatus(input: WeeklyInput) {
   // never counted as zero and reports outside it stay visible as history.
   const reportedInScope = reportedAll.filter(inScope);
   const steps = reportedInScope.map((d) => d.fact!.steps);
+  const screenshots = {
+    /** Reported programme days, i.e. days that can carry a screenshot. */
+    reported: reportedInScope.length,
+    present: reportedInScope.filter((d) => d.fact!.evidence).length,
+    missing: missingEvidence.length,
+    approved: approvedEvidence.length,
+  };
+  const submission: "open" | "closed" | "reclose_required" = !finalized
+    ? "open"
+    : valid
+      ? "closed"
+      : "reclose_required";
   return {
     ended,
     days,
@@ -483,15 +500,18 @@ export function weeklyStatus(input: WeeklyInput) {
     issues,
     valid,
     finalized,
+    submission,
+    screenshots,
     modifiedAfter,
     primary,
     label: primaryLabel[primary],
     tone: primaryTone[primary],
     flags,
     attention:
-      ["awaiting_evidence", "awaiting_conversation", "not_started"].includes(
-        primary,
-      ) ||
+      ["awaiting_conversation", "not_started"].includes(primary) ||
+      // Open missing screenshots stay actionable after closing (upload, or
+      // an administrator approves the gap).
+      missingEvidence.length > 0 ||
       (conversation === "not_held" && !notHeldResolved) ||
       medical ||
       (finalized && !valid),
@@ -562,7 +582,7 @@ export function cohortSummary(rows: StatusRow[], week: string, today: string) {
 export const statusFilters = [
   ["all", "הכול"],
   ["attention", "דורש טיפול"],
-  ["awaiting_evidence", "ממתין לצילום"],
+  ["awaiting_evidence", "חסר צילום"],
   ["awaiting_conversation", "ממתין לשיחה"],
   ["not_held", "שיחה לא התקיימה"],
   ["medical", "בעיה רפואית"],

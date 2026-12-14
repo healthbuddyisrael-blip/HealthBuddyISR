@@ -387,11 +387,21 @@ try {
   assert.equal(drafts.length, 7);
   assert.ok(drafts.every((d) => d.e === null && d.r === 1 && d.c === "coach"));
   assert.equal(drafts[3].s, 0);
+  // 20261214000100: missing screenshots are a warning, not a blocking state.
+  const afterDrafts = await b.evaluate("document.body.innerText");
+  assert.ok(afterDrafts.includes("חסרים 7 צילומים"), "count flag shown");
   assert.ok(
-    (await b.evaluate("document.body.innerText")).includes("ממתין לצילום"),
+    !afterDrafts.includes("ממתין לצילום"),
+    "no blocking evidence state",
+  );
+  assert.ok(
+    await b.evaluate(
+      "document.querySelector('#finalize-screenshot-warning')?.innerText.includes('חסרים 7 צילומי מסך')",
+    ),
+    "non-blocking warning before closing",
   );
   pass(
-    "coach saves Sunday–Saturday drafts with 'save and next', zero steps kept, no screenshot required",
+    "coach saves Sunday–Saturday drafts with 'save and next', zero steps kept, no screenshot required; non-blocking warning shows 7 missing",
   );
   await b.shot("03-weekly-after-drafts");
 
@@ -678,7 +688,7 @@ try {
   text = await b.evaluate("document.querySelector('main').innerText");
   for (const t of [
     "כיסוי ימי דיווח",
-    "ממתינים לצילום",
+    "חסרים צילומים",
     "שיחה לא התקיימה",
     "בעיה רפואית",
     "3/7",

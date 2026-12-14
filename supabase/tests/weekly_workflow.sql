@@ -103,12 +103,17 @@ select pg_temp.expect_error($q$select public.save_weekly_conversation('d7000000-
 -- Finalization.
 select set_config('request.jwt.claim.sub','d7000000-0000-4000-8000-000000000002',true);
 select pg_temp.expect_error($q$select public.finalize_weekly_report('d7000000-0000-4000-8000-000000000004','2026-10-25','{}',null)$q$,'23514');
-select pg_temp.expect_error($q$select public.finalize_weekly_report('d7000000-0000-4000-8000-000000000004','2026-10-18',array['2026-10-20','2026-10-21','2026-10-22','2026-10-23','2026-10-24']::date[],null)$q$,'23514');
-select public.set_daily_evidence('d7000000-0000-4000-8000-000000000004','2026-10-19','d7000000-0000-4000-8000-000000000004/2026-10-19/e7000000-0000-4000-8000-000000000003.png',3);
+-- 20261214000100: a reported day without a screenshot (10-19) no longer blocks closing.
+select pg_temp.assert_true((select screenshot_path is null from public.daily_steps where trainee_id='d7000000-0000-4000-8000-000000000004' and date='2026-10-19'),'10-19 reported without screenshot');
 select pg_temp.expect_error($q$select public.finalize_weekly_report('d7000000-0000-4000-8000-000000000004','2026-10-18','{}',null)$q$,'23514');
 select pg_temp.expect_error($q$select public.finalize_weekly_report('d7000000-0000-4000-8000-000000000004','2026-10-18',array['2026-10-20']::date[],null)$q$,'23514');
 select public.finalize_weekly_report('d7000000-0000-4000-8000-000000000004','2026-10-18',array['2026-10-24','2026-10-20','2026-10-21','2026-10-22','2026-10-23']::date[],null);
-select pg_temp.assert_true((select revision=1 and reported_days=2 and expected_days=7 and conversation_status='held' and finalized_by_name='User 2' from public.weekly_report_finalizations),'finalized with explicit partial coverage');
+select pg_temp.assert_true((select revision=1 and reported_days=2 and expected_days=7 and conversation_status='held' and finalized_by_name='User 2' from public.weekly_report_finalizations),'finalized with explicit partial coverage and a missing screenshot');
+-- Retroactive upload after closing: no reopening, the closed record is untouched.
+select public.set_daily_evidence('d7000000-0000-4000-8000-000000000004','2026-10-19','d7000000-0000-4000-8000-000000000004/2026-10-19/e7000000-0000-4000-8000-000000000003.png',3);
+select pg_temp.assert_true((select screenshot_path like '%03.png' and revision=4 from public.daily_steps where trainee_id='d7000000-0000-4000-8000-000000000004' and date='2026-10-19')
+  and (select count(*)=1 and min(revision)=1 from public.weekly_report_finalizations) and (select count(*)=1 from public.weekly_report_finalization_events),'screenshot attached after closing without reopening');
+select pg_temp.expect_error($q$select public.finalize_weekly_report('d7000000-0000-4000-8000-000000000004','2026-10-18','{}',1)$q$,'23514');
 select pg_temp.expect_error($q$select public.finalize_weekly_report('d7000000-0000-4000-8000-000000000004','2026-10-18',array['2026-10-20','2026-10-21','2026-10-22','2026-10-23','2026-10-24']::date[],null)$q$,'PT409');
 select public.finalize_weekly_report('d7000000-0000-4000-8000-000000000004','2026-10-18',array['2026-10-20','2026-10-21','2026-10-22','2026-10-23','2026-10-24']::date[],1);
 select pg_temp.assert_true((select count(*)=1 and min(revision)=2 from public.weekly_report_finalizations) and (select count(*)=2 from public.weekly_report_finalization_events),'re-finalization keeps one row and an event history');

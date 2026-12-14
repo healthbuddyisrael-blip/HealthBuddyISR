@@ -39,7 +39,6 @@ import { loadReviewPolicy } from "@/lib/pilot/server";
 
 // Most urgent first: what the coach should act on today.
 const order: Record<PrimaryState, number> = {
-  awaiting_evidence: 0,
   awaiting_conversation: 1,
   not_started: 2,
   ready: 3,

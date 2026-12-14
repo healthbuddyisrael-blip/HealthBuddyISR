@@ -98,7 +98,7 @@ test("exact Hebrew evidence message and zero steps is a reported value", () => {
   assert.equal(days[2]!.state, "missing_evidence");
 });
 
-test("weekly states: in progress, awaiting evidence, conversation, ready", () => {
+test("weekly states: in progress, conversation, ready; screenshots never block", () => {
   const current = weeklyStatus({ ...base, week: "2026-10-18", days: [] });
   assert.equal(current.primary, "in_progress");
   assert.equal(current.canFinalize, false);
@@ -114,12 +114,11 @@ test("weekly states: in progress, awaiting evidence, conversation, ready", () =>
       fact("2026-10-15", false),
     ],
   });
-  assert.equal(missing.primary, "awaiting_evidence");
-  assert.deepEqual(missing.issues, [
-    "חסר צילום מסך ליום ג'",
-    "חסר צילום מסך ליום ה'",
-    "חסר תיעוד שיחה שבועית",
-  ]);
+  // Missing screenshots are a warning, not a blocking issue or a state.
+  assert.equal(missing.primary, "awaiting_conversation");
+  assert.deepEqual(missing.issues, ["חסר תיעוד שיחה שבועית"]);
+  assert.deepEqual(missing.missingEvidence, ["2026-10-13", "2026-10-15"]);
+  assert.ok(missing.flags.some((f) => f.label === "חסרים 2 צילומים"));
   assert.ok(missing.attention);
   const noCall = weeklyStatus({ ...base, days: [fact("2026-10-11")] });
   assert.equal(noCall.primary, "awaiting_conversation");
@@ -174,8 +173,9 @@ test("completeness is not adherence: 3/7 closed week is never 'completed'", () =
   assert.equal(notHeld.primary, "closed_with_gaps");
   assert.ok(notHeld.flags.some((f) => f.label === "שיחה לא התקיימה"));
   assert.ok(notHeld.attention);
-  // An edit after finalization that breaks a rule reopens the week.
-  const reopened = weeklyStatus({
+  // Removing a screenshot after closing does not reopen the week; it only
+  // shows the screenshot warning (and that the week changed after closing).
+  const detached = weeklyStatus({
     ...base,
     days: [fact("2026-10-11", false)].map((d) => ({
       ...d,
@@ -184,7 +184,19 @@ test("completeness is not adherence: 3/7 closed week is never 'completed'", () =
     conversation: held,
     finalization,
   });
-  assert.equal(reopened.primary, "awaiting_evidence");
+  assert.equal(detached.primary, "closed_with_gaps");
+  assert.equal(detached.submission, "closed");
+  assert.ok(detached.flags.some((f) => f.label === "חסר צילום אחד"));
+  assert.ok(detached.flags.some((f) => f.label === "עודכן אחרי הסגירה"));
+  assert.ok(!detached.flags.some((f) => f.label === "נדרשת סגירה מחדש"));
+  // A rule that still gates closing (documented conversation) reopens it.
+  const reopened = weeklyStatus({
+    ...base,
+    days: [fact("2026-10-11")],
+    conversation: null,
+    finalization,
+  });
+  assert.equal(reopened.submission, "reclose_required");
   assert.ok(reopened.flags.some((f) => f.label === "נדרשת סגירה מחדש"));
   const edited = weeklyStatus({
     ...base,
@@ -411,6 +423,7 @@ const detail = (reports: DailyReport[], readOnly = false) => ({
 });
 
 test("coach weekly page: drafts, bulk upload, conversation form and blocked finalization", () => {
+  // Blocked by the missing conversation only; the missing screenshot is a warning.
   const markup = render(
     h(WeeklyReport, {
       detail: detail([report("2026-10-11", true), report("2026-10-13", false)]),
@@ -422,8 +435,11 @@ test("coach weekly page: drafts, bulk upload, conversation form and blocked fina
     }),
   );
   assert.match(markup, /תעודת זהות שבועית/);
-  assert.match(markup, /ממתין לצילום/);
-  assert.match(markup, /חסר צילום מסך ליום ג&#x27;/);
+  assert.match(markup, /ממתין לשיחה/);
+  assert.doesNotMatch(markup, /ממתין לצילום|חסר צילום מסך ליום/);
+  assert.match(markup, /חסר צילום אחד/);
+  assert.match(markup, /1\/2<\/span> ימים עם צילום מסך/);
+  assert.match(markup, /לא חובה לסגירה/);
   assert.match(markup, /חסר תיעוד שיחה שבועית/);
   assert.match(markup, /העלאת צילומי מסך/);
   // Bulk upload is closed until the "העלאת צילומי מסך" button is pressed.
@@ -501,7 +517,8 @@ test("coach card answers who/what/next; admin table and summary render without o
   );
   const status = statusFor(r, week, today);
   const card = render(h(TraineeWeekCard, { row: r, status, week }));
-  assert.match(card, /ממתין לצילום/);
+  assert.match(card, /ממתין לשיחה/);
+  assert.doesNotMatch(card, /ממתין לצילום/);
   assert.match(card, /2\/7/);
   assert.match(card, /טרם תועדה/);
   assert.match(card, /המשך דיווח/);
@@ -532,8 +549,11 @@ const approval = (
 test("admin-approved gaps stay missing but are no longer actionable", () => {
   const days = [fact("2026-10-11"), fact("2026-10-12", false, 4000)];
   const open = weeklyStatus({ ...base, days, conversation: held });
-  assert.equal(open.primary, "awaiting_evidence");
+  // Closable, but the open missing screenshot stays actionable.
+  assert.equal(open.primary, "ready");
+  assert.equal(open.canFinalize, true);
   assert.equal(open.attention, true);
+  assert.equal(matchesFilter(open, "awaiting_evidence"), true);
   const approved = weeklyStatus({
     ...base,
     days,
@@ -558,7 +578,8 @@ test("admin-approved gaps stay missing but are no longer actionable", () => {
   assert.equal(approved.primary, "ready");
   assert.equal(approved.attention, false);
   assert.equal(approved.canFinalize, true);
-  // An administrative exception is never verified activity.
+  // Screenshot completeness is separate from reporting completeness: an
+  // approved missing photo stays visible as approved, the week is complete.
   const closed = weeklyStatus({
     ...base,
     days: [
@@ -576,7 +597,179 @@ test("admin-approved gaps stay missing but are no longer actionable", () => {
     },
     resolutions: [approval("missing_screenshot", "2026-10-17")],
   });
-  assert.equal(closed.primary, "closed_with_gaps");
+  assert.equal(closed.primary, "completed");
+  assert.equal(closed.days[6]!.state, "missing_evidence_approved");
+  assert.deepEqual(closed.screenshots, {
+    reported: 7,
+    present: 6,
+    missing: 0,
+    approved: 1,
+  });
+  assert.ok(closed.flags.some((f) => f.key === "approved"));
+  assert.equal(closed.attention, false);
+});
+
+// 20261214000100: screenshots are optional for closing a weekly report.
+const closedAt = "2026-10-18T12:00:00Z";
+const closedFact = {
+  revision: 1,
+  finalized_at: closedAt,
+  finalized_by_name: "Coach",
+  reported_days: 7,
+  expected_days: 7,
+  conversation_status: "held" as const,
+};
+const fullWeek = (withScreenshot: number) =>
+  weekDates(week).map((d, i) => fact(d, i < withScreenshot));
+for (const [shots, missingLabel] of [
+  [0, "חסרים 7 צילומים"],
+  [1, "חסרים 6 צילומים"],
+  [7, null],
+] as const) {
+  test(`acceptance: 7/7 days, documented call, ${shots}/7 screenshots — closes`, () => {
+    const before = weeklyStatus({
+      ...base,
+      days: fullWeek(shots),
+      conversation: held,
+    });
+    assert.equal(before.reported, 7);
+    assert.equal(before.canFinalize, true);
+    assert.equal(before.primary, "ready");
+    assert.equal(before.submission, "open");
+    assert.deepEqual(before.issues, []);
+    assert.equal(before.screenshots.present, shots);
+    assert.equal(before.screenshots.missing, 7 - shots);
+    // Warning before submission, with the count.
+    const panel = render(
+      h(WeeklyReport, {
+        detail: detail(weekDates(week).map((d, i) => report(d, i < shots))),
+        role: "coach",
+        viewerId: "c0000000-0000-4000-8000-000000000002",
+        conversation: null,
+        finalization: null,
+        basePath: `/coach/trainees/${id}`,
+      }),
+    );
+    if (missingLabel) {
+      assert.match(panel, new RegExp(`חסרים ${7 - shots} צילומי מסך`));
+      assert.match(panel, /אפשר לסגור את הדיווח בכל זאת/);
+    } else assert.doesNotMatch(panel, /אפשר לסגור את הדיווח בכל זאת/);
+    // After submission: closed, never "re-close", warning still visible.
+    const after = weeklyStatus({
+      ...base,
+      days: fullWeek(shots),
+      conversation: held,
+      finalization: closedFact,
+    });
+    assert.equal(after.submission, "closed");
+    assert.equal(after.primary, "completed");
+    assert.ok(!after.flags.some((f) => f.key === "reopen"));
+    const evidenceFlag = after.flags.find((f) => f.key === "evidence");
+    assert.equal(evidenceFlag?.label ?? null, missingLabel);
+    if (missingLabel) {
+      assert.equal(evidenceFlag!.tone, "warning");
+      assert.ok(after.attention, "missing screenshots stay actionable");
+      assert.equal(
+        after.days.filter((d) => d.state === "missing_evidence").length,
+        7 - shots,
+        "amber days remain after closing",
+      );
+    }
+  });
+}
+
+test("acceptance: retroactive upload clears the warning without re-closing", () => {
+  const closed = weeklyStatus({
+    ...base,
+    days: fullWeek(5),
+    conversation: held,
+    finalization: closedFact,
+  });
+  assert.equal(closed.screenshots.missing, 2);
+  // Both screenshots uploaded the next day: day facts change, week stays closed.
+  const uploaded = weeklyStatus({
+    ...base,
+    today: "2026-10-19",
+    days: weekDates(week).map((d) => ({
+      ...fact(d, true),
+      updated_at: d >= "2026-10-16" ? "2026-10-19T08:00:00Z" : `${d}T10:00:00Z`,
+    })),
+    conversation: held,
+    finalization: closedFact,
+  });
+  assert.equal(uploaded.screenshots.missing, 0);
+  assert.ok(!uploaded.flags.some((f) => f.key === "evidence"));
+  assert.equal(uploaded.submission, "closed");
+  assert.equal(uploaded.primary, "completed");
+  assert.equal(uploaded.attention, false);
+  // One of two uploaded: the count drops, the week stays closed.
+  const partly = weeklyStatus({
+    ...base,
+    days: fullWeek(6),
+    conversation: held,
+    finalization: closedFact,
+  });
+  assert.equal(
+    partly.flags.find((f) => f.key === "evidence")?.label,
+    "חסר צילום אחד",
+  );
+  assert.equal(partly.submission, "closed");
+  // The closed coach page still offers the upload; no re-close is required.
+  const page = render(
+    h(WeeklyReport, {
+      detail: detail(weekDates(week).map((d, i) => report(d, i < 5))),
+      role: "coach",
+      viewerId: "c0000000-0000-4000-8000-000000000002",
+      conversation: null,
+      finalization: closedFact,
+      basePath: `/coach/trainees/${id}`,
+    }),
+  );
+  assert.match(page, /id="open-evidence"/);
+  assert.match(page, /חסרים 2 צילומים/);
+});
+
+test("acceptance: non-screenshot requirements are still enforced", () => {
+  // Week not ended.
+  const current = weeklyStatus({
+    ...base,
+    week: "2026-10-18",
+    days: [fact("2026-10-18")],
+    conversation: held,
+  });
+  assert.equal(current.canFinalize, false);
+  // Conversation undocumented.
+  const noCall = weeklyStatus({ ...base, days: fullWeek(7) });
+  assert.equal(noCall.canFinalize, false);
+  assert.deepEqual(noCall.issues, ["חסר תיעוד שיחה שבועית"]);
+  // Unreported days must still be acknowledged in the panel.
+  const gaps = render(
+    h(WeeklyReport, {
+      detail: detail([report("2026-10-11", false)]),
+      role: "coach",
+      viewerId: "c0000000-0000-4000-8000-000000000002",
+      conversation: null,
+      finalization: null,
+      basePath: `/coach/trainees/${id}`,
+    }),
+  );
+  assert.match(gaps, /<button[^>]*disabled=""[^>]*>סגירת הדיווח השבועי/);
+  // Only the assigned coach sees the close button; never admin or trainee.
+  for (const role of ["admin", "trainee"] as const) {
+    const markup = render(
+      h(WeeklyReport, {
+        detail: detail(
+          weekDates(week).map((d) => report(d, false)),
+          role === "admin",
+        ),
+        role,
+        conversation: null,
+        finalization: null,
+        basePath: "/x",
+      }),
+    );
+    assert.doesNotMatch(markup, /סגירת הדיווח השבועי/);
+  }
 });
 
 test("resolved weekly alerts leave counts, filters and attention", () => {
@@ -785,12 +978,24 @@ test("mid-week programme start: earlier days not required, history kept out of K
   const s = weeklyStatus({
     ...base,
     startsOn: "2026-10-14",
-    days: [fact("2026-10-12", false, 99999), fact("2026-10-14"), fact("2026-10-15")],
+    days: [
+      fact("2026-10-12", false, 99999),
+      fact("2026-10-14"),
+      fact("2026-10-15"),
+    ],
     conversation: held,
   });
   assert.deepEqual(
     s.days.map((d) => d.state),
-    ["not_required", "not_required", "not_required", "complete", "complete", "not_reported", "not_reported"],
+    [
+      "not_required",
+      "not_required",
+      "not_required",
+      "complete",
+      "complete",
+      "not_reported",
+      "not_reported",
+    ],
   );
   assert.equal(s.days[1]!.fact?.steps, 99999, "history stays visible");
   assert.equal(s.expected, 4);
@@ -826,11 +1031,26 @@ test("future programme start creates no obligations; Sunday start requires the w
 
 test("default report week opens where reporting begins", () => {
   // Sunday 13.12: the Sunday workflow reviews the previous week…
-  assert.equal(defaultReportWeek(undefined, "2026-12-13", "2026-11-04"), "2026-12-06");
-  assert.equal(defaultReportWeek(undefined, "2026-12-13", "2026-12-08"), "2026-12-06");
+  assert.equal(
+    defaultReportWeek(undefined, "2026-12-13", "2026-11-04"),
+    "2026-12-06",
+  );
+  assert.equal(
+    defaultReportWeek(undefined, "2026-12-13", "2026-12-08"),
+    "2026-12-06",
+  );
   // …unless the programme starts after it (this week or later).
-  assert.equal(defaultReportWeek(undefined, "2026-12-13", "2026-12-13"), "2026-12-13");
-  assert.equal(defaultReportWeek(undefined, "2026-12-13", "2027-01-06"), "2026-12-13");
+  assert.equal(
+    defaultReportWeek(undefined, "2026-12-13", "2026-12-13"),
+    "2026-12-13",
+  );
+  assert.equal(
+    defaultReportWeek(undefined, "2026-12-13", "2027-01-06"),
+    "2026-12-13",
+  );
   // An explicit week always wins (capped at today, as before).
-  assert.equal(defaultReportWeek("2026-11-30", "2026-12-13", "2027-01-06"), "2026-11-29");
+  assert.equal(
+    defaultReportWeek("2026-11-30", "2026-12-13", "2027-01-06"),
+    "2026-11-29",
+  );
 });

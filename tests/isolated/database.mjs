@@ -1,5 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
+// Windows may reserve 55439 (excluded port range); allow an override.
+const port = process.env.TEST_DATABASE_PORT ?? "55439";
 export const psql =
   process.env.TEST_PSQL_PATH ?? "C:/Program Files/PostgreSQL/17/bin/psql.exe";
 export function assertLocalDatabase(database) {
@@ -27,7 +29,7 @@ export function sql(database, query) {
       "-h",
       "127.0.0.1",
       "-p",
-      "55439",
+      port,
       "-U",
       "postgres",
       "-d",
@@ -58,7 +60,7 @@ export function sqlFile(database, path) {
       "-h",
       "127.0.0.1",
       "-p",
-      "55439",
+      port,
       "-U",
       "postgres",
       "-d",
@@ -73,7 +75,7 @@ export function createDatabase(database) {
   assertLocalDatabase(database);
   execFileSync(
     join(psql, "../createdb.exe"),
-    ["-h", "127.0.0.1", "-p", "55439", "-U", "postgres", database],
+    ["-h", "127.0.0.1", "-p", port, "-U", "postgres", database],
     { windowsHide: true, stdio: ["ignore", "pipe", "pipe"] },
   );
 }

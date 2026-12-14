@@ -115,6 +115,7 @@ for (const suite of [
   "baseline_auto_enrollment",
   "alert_lifecycle",
   "alert_coverage",
+  "optional_screenshots",
 ]) {
   sqlFile(`supabase/tests/${suite}.sql`);
 }
@@ -214,7 +215,12 @@ for (const file of readdirSync("supabase/migrations")
   .filter((f) => f.endsWith(".sql"))
   .sort())
   run(psql, [...rollbackArgs, "-f", `supabase/migrations/${file}`]);
-// Newest first. 20261213000100 keeps the enrollments it created.
+// Newest first. 20261214000100 is function-only (closed weeks are kept).
+rollbackFile(
+  "supabase/rollback/20261214000100_optional_weekly_screenshots_rollback.sql",
+);
+rollbackFile("supabase/tests/optional_screenshots_rollback_after.sql");
+// 20261213000100 keeps the enrollments it created.
 rollbackFile(
   "supabase/rollback/20261213000100_baseline_auto_enrollment_rollback.sql",
 );
@@ -256,5 +262,5 @@ rollbackFile(
 );
 rollbackFile("supabase/tests/weekly_workflow_rollback_after.sql");
 console.log(
-  "PASS fresh local migrations, eighteen SQL suites, four concurrency scenarios. Hosted Auth/PostgREST remain unverified.",
+  "PASS fresh local migrations, twenty SQL suites, four concurrency scenarios. Hosted Auth/PostgREST remain unverified.",
 );

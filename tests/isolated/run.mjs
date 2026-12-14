@@ -14,6 +14,8 @@ import {
 } from "./database.mjs";
 import { startGateway } from "./gateway.mjs";
 import { browserVerification } from "./browser.mjs";
+// Windows may reserve 55439 (excluded port range); allow an override.
+const port = process.env.TEST_DATABASE_PORT ?? "55439";
 
 const database = "healthbuddy_integration_" + randomBytes(8).toString("hex");
 const directory = resolve(".local-postgres/shared-daily", database);
@@ -239,7 +241,7 @@ try {
           "-h",
           "127.0.0.1",
           "-p",
-          "55439",
+          port,
           "-U",
           "postgres",
           "-d",

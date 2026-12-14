@@ -52,7 +52,8 @@ per calendar week") unchanged.
 ## Rules (enforced in `finalize_weekly_report`; mirrored for display in `src/lib/weekly/model.ts`)
 
 - The week must have ended. Only the currently assigned coach may finalize.
-- Every reported day inside the reporting period has a screenshot.
+- ~~Every reported day inside the reporting period has a screenshot.~~ Removed
+  by `20261214000100_optional_weekly_screenshots` (see below).
 - Unreported days must be **explicitly acknowledged** (the exact set). A closed
   week with gaps is labelled **"נסגר עם חוסרים"**, never "הושלם".
 - Conversation documented: `held` (method, 1–600 minutes, what worked, what was
@@ -68,6 +69,36 @@ Separate metrics: reporting completeness (finalized), reported-day coverage
 (`X/7 ימים דווחו`, cohort %), conversation compliance (held / expected).
 Day colours: green = steps + screenshot, amber = steps without screenshot, gray =
 not reported (never red). Icons and text accompany every colour.
+
+## Screenshots are optional for closing (migration `20261214000100`)
+
+`finalize_weekly_report` no longer checks screenshots; a week closes with any
+coverage (0/7 … 7/7) and no administrator approval is needed. All other rules
+above are unchanged. The app requires the capability flag
+`optional_screenshots: 1` before it calls finalization.
+
+Three separate dimensions in `src/lib/weekly/model.ts`:
+
+| Dimension               | Field                                                | Shown as                                      |
+| ----------------------- | ---------------------------------------------------- | --------------------------------------------- |
+| Reporting completeness  | `reported` / `expected`                              | `X/7 ימים דווחו`; "הושלם" vs "נסגר עם חוסרים" |
+| Screenshot completeness | `screenshots` {reported, present, missing, approved} | amber days, `חסרים N צילומים` flag            |
+| Weekly submission       | `submission` open / closed / reclose_required        | close panel, "נדרשת סגירה מחדש"               |
+
+- Before closing, the panel shows a non-blocking warning with the count and
+  days of missing screenshots.
+- After closing, missing screenshots stay amber on the day level, in the
+  header flag, coach cards and the admin table/summary ("חסרים צילומים"), and
+  keep the week in "דורש טיפול" until uploaded or approved.
+- Screenshots can be uploaded after closing by the trainee (own days) or the
+  assigned coach; `set_daily_evidence` never checked finalization. The week is
+  not reopened; the warning updates and the week shows "עודכן אחרי הסגירה".
+- The administrator approval of `missing_screenshot` alerts is unchanged.
+- "הושלם" now means every expected day reported and the call held; it no
+  longer depends on screenshots (approved or missing).
+- Rollback: `supabase/rollback/20261214000100_optional_weekly_screenshots_rollback.sql`
+  (function-only; closed weeks are kept and the previous app shows weeks with
+  open missing screenshots as "נדרשת סגירה מחדש").
 
 ## Alerts and authorization
 

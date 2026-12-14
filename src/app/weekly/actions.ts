@@ -15,6 +15,7 @@ import { createClient } from "@/lib/supabase/server";
 import {
   alertCoverageCompatible,
   dayCheckCompatible,
+  optionalScreenshotsCompatible,
   weeklyWorkflowCompatible,
 } from "@/lib/pilot/compatibility";
 import { dailyDateAllowed, dailyEvidenceBucket } from "@/lib/pilot/daily";
@@ -273,7 +274,9 @@ export async function finalizeWeeklyReport(input: unknown): Promise<Result> {
   const v = parsed.data;
   const c = await createClient();
   const version = await c.rpc("reporting_capabilities");
-  if (version.error || !weeklyWorkflowCompatible(version.data))
+  // Missing screenshots must not block closing: require the database rule
+  // that accepts them (20261214000100), never fall back to the old one.
+  if (version.error || !optionalScreenshotsCompatible(version.data))
     return { ok: false, message: "גרסת מסד הנתונים אינה תואמת." };
   const { error } = await c.rpc("finalize_weekly_report", {
     p_trainee_id: v.trainee_id,

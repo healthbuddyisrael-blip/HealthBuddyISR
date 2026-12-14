@@ -1,13 +1,14 @@
 "use client";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { CircleCheck, CircleDashed, TriangleAlert } from "lucide-react";
+import { Camera, CircleCheck, CircleDashed, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
   dayRef,
   formatDateTime,
   formatDayMonth,
+  missingScreenshotsLabel,
   type FinalizationFact,
   type WeeklyStatus,
 } from "@/lib/weekly/model";
@@ -33,6 +34,7 @@ export function FinalizePanel({
   const [message, setMessage] = useState("");
   const [failed, setFailed] = useState(false);
   const gaps = status.unreported;
+  // Requirements that block closing. Screenshots are not one of them.
   const checks: { ok: boolean; label: string }[] = [
     {
       ok: status.ended,
@@ -40,11 +42,6 @@ export function FinalizePanel({
         ? "השבוע הסתיים"
         : "אפשר לסגור אחרי סוף השבוע (מוצאי שבת)",
     },
-    ...(status.missingEvidence.length
-      ? status.issues
-          .filter((i) => i.startsWith("חסר צילום"))
-          .map((label) => ({ ok: false, label }))
-      : [{ ok: true, label: "לכל יום שדווח יש צילום מסך" }]),
     ...(showConversation
       ? [
           status.conversation === "none"
@@ -60,6 +57,10 @@ export function FinalizePanel({
       : []),
   ];
   const ready = status.canFinalize && (gaps.length === 0 || acknowledged);
+  const shots = status.screenshots;
+  const missingDays = status.missingEvidence
+    .map((d) => `${dayRef(d)} (${formatDayMonth(d)})`)
+    .join(", ");
   const finalize = () =>
     startTransition(async () => {
       const { finalizeWeeklyReport } = await import("@/app/weekly/actions");
@@ -97,6 +98,11 @@ export function FinalizePanel({
           {status.modifiedAfter && status.valid && (
             <Badge tone="neutral">עודכן אחרי הסגירה</Badge>
           )}
+          {shots.missing > 0 && (
+            <Badge tone="warning">
+              {missingScreenshotsLabel(shots.missing)}
+            </Badge>
+          )}
         </div>
       )}
       <ul className="space-y-2" aria-label="דרישות לסגירת השבוע">
@@ -133,6 +139,23 @@ export function FinalizePanel({
               ` · ללא דיווח: ${gaps.map((d) => `${dayRef(d)} (${formatDayMonth(d)})`).join(", ")}`}
           </span>
         </li>
+        {shots.reported > 0 && (
+          <li className="flex items-start gap-2 text-sm" data-screenshots>
+            <Camera
+              className={`mt-0.5 size-4 shrink-0 ${shots.missing ? "text-warning" : "text-success"}`}
+              aria-hidden="true"
+            />
+            <span>
+              <span className="num font-medium">
+                {shots.present}/{shots.reported}
+              </span>{" "}
+              ימים עם צילום מסך
+              {shots.missing > 0 && ` · חסר: ${missingDays}`}
+              {shots.approved > 0 && ` · ${shots.approved} אושרו ע״י מנהל`}
+              <span className="text-muted-foreground"> (לא חובה לסגירה)</span>
+            </span>
+          </li>
+        )}
       </ul>
       {canFinalize && status.canFinalize && gaps.length > 0 && (
         <label className="flex items-start gap-2 rounded-xl border border-warning/40 bg-warning-soft/60 p-3 text-sm">
@@ -152,12 +175,37 @@ export function FinalizePanel({
           </span>
         </label>
       )}
+      {canFinalize && shots.missing > 0 && (
+        <div
+          role="note"
+          id="finalize-screenshot-warning"
+          className="flex items-start gap-2 rounded-xl border border-warning/40 bg-warning-soft/60 p-3 text-sm"
+        >
+          <TriangleAlert
+            className="mt-0.5 size-4 shrink-0 text-warning"
+            aria-hidden="true"
+          />
+          <span>
+            <span className="font-medium text-warning-strong">
+              {shots.missing === 1
+                ? "חסר צילום מסך אחד"
+                : `חסרים ${shots.missing} צילומי מסך`}
+            </span>{" "}
+            ({missingDays}). אפשר לסגור את הדיווח בכל זאת — הימים יישארו מסומנים
+            בצהוב, ואפשר להעלות את הצילומים גם אחרי הסגירה בלי לפתוח את השבוע
+            מחדש.
+          </span>
+        </div>
+      )}
       {canFinalize && (
         <Button
           type="button"
           size="lg"
           onClick={finalize}
           disabled={pending || !ready}
+          aria-describedby={
+            shots.missing > 0 ? "finalize-screenshot-warning" : undefined
+          }
           className="w-full sm:w-auto"
         >
           {pending
